@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { peso } from '../lib/format'
 import { buildCreateOrderArgs, ORDER_TYPE_LABEL } from '../lib/order'
@@ -9,6 +9,8 @@ import CartPanel from './CartPanel'
 import ItemOptionsModal from './ItemOptionsModal'
 import CheckoutModal from './CheckoutModal'
 import OrderConfirmationModal from './OrderConfirmationModal'
+
+const DOCKED_MEDIA_QUERY = '(min-width: 768px) and (min-height: 500px)'
 
 export default function PosRegister() {
   const { products, loading, error, reload } = useMenu()
@@ -37,6 +39,25 @@ export default function PosRegister() {
   const [confirmedOrder, setConfirmedOrder] = useState(null)
 
   const submittingRef = useRef(false)
+
+  useEffect(() => {
+    const media = window.matchMedia(DOCKED_MEDIA_QUERY)
+    const syncDocked = () => {
+      if (media.matches) setMobileCartOpen(false)
+    }
+    syncDocked()
+    media.addEventListener('change', syncDocked)
+    return () => media.removeEventListener('change', syncDocked)
+  }, [])
+
+  useEffect(() => {
+    if (!mobileCartOpen || optionProduct || checkoutOpen || confirmedOrder) return
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') setMobileCartOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [mobileCartOpen, optionProduct, checkoutOpen, confirmedOrder])
 
   function handleSelectProduct(product) {
     if (product.is_available === false) return
@@ -110,25 +131,28 @@ export default function PosRegister() {
     }
   }
 
-  const cartElement = (
-    <CartPanel
-      items={items}
-      orderType={orderType}
-      onOrderTypeChange={setOrderType}
-      notes={notes}
-      onNotesChange={setNotes}
-      itemCount={itemCount}
-      total={total}
-      onSetQuantity={setQuantity}
-      onRemoveItem={removeItem}
-      onClear={clearCart}
-      onCheckout={openCheckout}
-      onCloseMobile={mobileCartOpen ? () => setMobileCartOpen(false) : undefined}
-    />
-  )
+  function renderCartPanel({ isDrawer = false } = {}) {
+    return (
+      <CartPanel
+        items={items}
+        orderType={orderType}
+        onOrderTypeChange={setOrderType}
+        notes={notes}
+        onNotesChange={setNotes}
+        itemCount={itemCount}
+        total={total}
+        onSetQuantity={setQuantity}
+        onRemoveItem={removeItem}
+        onClear={clearCart}
+        onCheckout={openCheckout}
+        isDrawer={isDrawer}
+        onCloseMobile={isDrawer ? () => setMobileCartOpen(false) : undefined}
+      />
+    )
+  }
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col md:flex-row">
+    <div className="relative flex h-full min-h-0 flex-col docked:flex-row">
       <section className="min-h-0 flex-1 overflow-hidden">
         <MenuGrid
           products={products}
@@ -142,33 +166,47 @@ export default function PosRegister() {
         />
       </section>
 
-      <div className="hidden min-h-0 w-[360px] shrink-0 border-l border-stone-200 lg:w-[400px] md:flex md:flex-col">
-        {cartElement}
+      <div className="hidden min-h-0 w-[300px] shrink-0 border-l border-stone-200 docked:flex docked:flex-col lg:w-[340px] xl:w-[380px] 2xl:w-[400px]">
+        {renderCartPanel({ isDrawer: false })}
       </div>
 
-      {/* Mobile sticky bottom order bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-sm md:hidden">
+      {/* Mobile & small-tablet sticky bottom order bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] shadow-lg backdrop-blur-sm sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] docked:hidden">
         <button
           type="button"
           onClick={() => setMobileCartOpen(true)}
-          className="flex min-h-12 w-full items-center justify-between rounded-xl bg-amber-500 px-4 py-3 font-bold text-stone-900 active:bg-amber-600"
+          className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-amber-500 px-3.5 py-2.5 font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600 sm:px-4 sm:py-3"
         >
-          <span>
-            View Order · {itemCount} {itemCount === 1 ? 'item' : 'items'} ({ORDER_TYPE_LABEL[orderType]})
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="inline-flex min-w-7 shrink-0 items-center justify-center rounded-full bg-stone-900 px-2 py-0.5 text-xs font-bold text-amber-400 tabular-nums">
+              {itemCount}
+            </span>
+            <span className="truncate text-sm font-bold sm:text-base">View Order</span>
+            <span className="hidden min-[360px]:inline-flex shrink-0 rounded-md bg-stone-900/10 px-2 py-0.5 text-xs font-semibold text-stone-900">
+              {ORDER_TYPE_LABEL[orderType]}
+            </span>
           </span>
-          <span className="text-lg">{peso(total)}</span>
+          <span className="shrink-0 text-base font-extrabold tabular-nums sm:text-lg">
+            {peso(total)}
+          </span>
         </button>
       </div>
 
-      {/* Mobile full-height cart drawer */}
+      {/* Mobile & small-tablet cart drawer */}
       {mobileCartOpen && (
         <div
-          className="fixed inset-0 z-40 flex flex-col bg-white md:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Current order"
+          className="fixed inset-0 z-40 flex justify-end bg-stone-900/50 backdrop-blur-[1px] docked:hidden"
+          onClick={() => setMobileCartOpen(false)}
         >
-          {cartElement}
+          <div
+            className="flex h-full w-full flex-col bg-white shadow-2xl sm:max-w-md"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Current order"
+          >
+            {renderCartPanel({ isDrawer: true })}
+          </div>
         </div>
       )}
 

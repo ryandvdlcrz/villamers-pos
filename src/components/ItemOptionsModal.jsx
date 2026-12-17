@@ -54,7 +54,7 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 p-0 sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -63,11 +63,11 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[90dvh] sm:max-w-lg sm:rounded-2xl md:max-w-xl"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-6 py-4">
-          <div>
-            <h2 id="item-options-title" className="text-xl font-bold text-stone-900">
+        <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <h2 id="item-options-title" className="text-lg font-bold text-stone-900 sm:text-xl">
               {product.name}
             </h2>
             {product.description && (
@@ -78,13 +78,13 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="min-h-11 rounded-xl px-3 text-sm font-semibold text-stone-600 active:bg-stone-100"
+            className="min-h-11 shrink-0 cursor-pointer rounded-xl px-3 text-sm font-semibold text-stone-600 hover:bg-stone-100 active:bg-stone-100"
           >
             Cancel
           </button>
         </div>
 
-        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:space-y-6 sm:px-6 sm:py-5">
           {requiresVariant && (
             <section>
               <div className="mb-2.5 flex items-center justify-between">
@@ -104,16 +104,16 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => setSelectedVariantId(variant.id)}
-                      className={`flex min-h-14 flex-col items-start justify-center rounded-xl border px-3.5 py-2.5 text-left transition ${
+                      className={`flex min-h-14 cursor-pointer flex-col items-start justify-center rounded-xl border px-3.5 py-2.5 text-left transition ${
                         selected
                           ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-500'
-                          : 'border-stone-300 bg-white active:bg-stone-100'
+                          : 'border-stone-300 bg-white hover:bg-stone-50 active:bg-stone-100'
                       }`}
                     >
-                      <span className="text-sm font-semibold text-stone-900">
+                      <span className="min-w-0 break-words text-sm font-semibold text-stone-900">
                         {variant.variant_name}
                       </span>
-                      <span className="mt-0.5 text-sm font-bold text-stone-700">
+                      <span className="mt-0.5 text-sm font-bold text-stone-700 tabular-nums">
                         {peso(variant.price)}
                       </span>
                     </button>
@@ -142,10 +142,10 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => setSelectedModifierId(modifier.id)}
-                      className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition ${
+                      className={`min-h-11 cursor-pointer rounded-xl border px-4 py-2 text-sm font-semibold transition ${
                         selected
                           ? 'border-amber-500 bg-amber-50 text-stone-900 ring-2 ring-amber-500'
-                          : 'border-stone-300 bg-white text-stone-800 active:bg-stone-100'
+                          : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-50 active:bg-stone-100'
                       }`}
                     >
                       {modifier.modifier_name}
@@ -166,11 +166,11 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
                 aria-label="Decrease quantity"
                 disabled={quantity <= 1}
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 active:bg-stone-100 disabled:opacity-40"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 hover:bg-stone-100 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 −
               </button>
-              <span className="min-w-8 text-center text-lg font-bold text-stone-900">
+              <span className="min-w-8 text-center text-lg font-bold text-stone-900 tabular-nums">
                 {quantity}
               </span>
               <button
@@ -178,7 +178,7 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
                 aria-label="Increase quantity"
                 disabled={quantity >= MAX_ITEM_QUANTITY}
                 onClick={() => setQuantity((q) => Math.min(MAX_ITEM_QUANTITY, q + 1))}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 active:bg-stone-100 disabled:opacity-40"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 hover:bg-stone-100 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 +
               </button>
@@ -186,11 +186,11 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
           </section>
         </div>
 
-        <div className="border-t border-stone-200 bg-stone-50 px-6 py-4">
+        <div className="border-t border-stone-200 bg-stone-50 px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           <button
             type="submit"
             disabled={!canSubmit}
-            className="min-h-12 w-full rounded-xl bg-amber-500 px-4 py-3 text-base font-bold text-stone-900 active:bg-amber-600 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-600"
+            className="min-h-12 w-full cursor-pointer rounded-xl bg-amber-500 px-4 py-3 text-base font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-600"
           >
             {buttonLabel}
           </button>

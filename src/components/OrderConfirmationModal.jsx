@@ -9,17 +9,17 @@ import {
 export default function OrderConfirmationModal({ order, onDone }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/70 p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/70 p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="order-confirmed-title"
     >
-      <div className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="bg-stone-900 px-6 py-6 text-center text-stone-50">
+      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[90dvh] sm:max-w-md sm:rounded-2xl">
+        <div className="bg-stone-900 px-5 py-5 text-center text-stone-50 sm:px-6 sm:py-6">
           <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
             Order Placed
           </p>
-          <h2 id="order-confirmed-title" className="mt-1 text-4xl font-extrabold">
+          <h2 id="order-confirmed-title" className="mt-1 text-3xl font-extrabold tabular-nums sm:text-4xl">
             Ticket #{order.ticketNumber}
           </h2>
           <div className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold">
@@ -32,16 +32,16 @@ export default function OrderConfirmationModal({ order, onDone }) {
           </div>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           {order.paymentMethod === 'cash' && order.amountTendered != null && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
               <div className="flex items-center justify-between text-sm text-emerald-900">
                 <span>Cash Tendered</span>
-                <span className="font-semibold">{peso(order.amountTendered)}</span>
+                <span className="font-semibold tabular-nums">{peso(order.amountTendered)}</span>
               </div>
               <div className="mt-1.5 flex items-baseline justify-between text-emerald-950">
                 <span className="text-sm font-bold">Change Due</span>
-                <span className="text-2xl font-extrabold">
+                <span className="text-2xl font-extrabold tabular-nums">
                   {peso(order.changeAmount ?? 0)}
                 </span>
               </div>
@@ -55,11 +55,11 @@ export default function OrderConfirmationModal({ order, onDone }) {
                 const lineTotal = fromCentavos(toCentavos(item.unitPrice) * item.quantity)
                 return (
                   <li key={item.key} className="flex justify-between gap-3">
-                    <span className="text-stone-800">
+                    <span className="min-w-0 break-words text-stone-800">
                       <span className="font-semibold">{item.quantity}×</span> {item.productName}
                       {details ? ` (${details})` : ''}
                     </span>
-                    <span className="shrink-0 font-semibold text-stone-900">
+                    <span className="shrink-0 font-semibold text-stone-900 tabular-nums">
                       {peso(lineTotal)}
                     </span>
                   </li>
@@ -68,32 +68,32 @@ export default function OrderConfirmationModal({ order, onDone }) {
             </ul>
 
             {order.notes && (
-              <p className="mt-2.5 border-t border-stone-200 pt-2 text-xs text-stone-600">
+              <p className="mt-2.5 border-t border-stone-200 pt-2 break-words text-xs text-stone-600">
                 Note: {order.notes}
               </p>
             )}
 
             {order.paymentReference && (
-              <p className="mt-1.5 text-xs text-stone-600">
+              <p className="mt-1.5 break-words text-xs text-stone-600">
                 Ref #: {order.paymentReference}
               </p>
             )}
 
             <div className="mt-3 flex items-baseline justify-between border-t border-stone-200 pt-3">
               <span className="font-bold text-stone-700">Total Paid</span>
-              <span className="text-xl font-extrabold text-stone-900">
+              <span className="text-xl font-extrabold text-stone-900 tabular-nums">
                 {peso(order.totalAmount)}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-stone-200 bg-stone-50 px-6 py-4">
+        <div className="border-t border-stone-200 bg-stone-50 px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           <button
             type="button"
             autoFocus
             onClick={onDone}
-            className="min-h-12 w-full rounded-xl bg-amber-500 px-4 py-3 text-lg font-bold text-stone-900 active:bg-amber-600"
+            className="min-h-12 w-full cursor-pointer rounded-xl bg-amber-500 px-4 py-3 text-lg font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600"
           >
             New Order
           </button>

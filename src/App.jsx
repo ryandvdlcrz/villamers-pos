@@ -9,7 +9,10 @@ const signOut = () => supabase.auth.signOut()
 
 function SignOutButton() {
   return (
-    <button onClick={signOut} className="mt-5 rounded-lg bg-amber-500 px-4 py-2 font-bold text-stone-900">
+    <button
+      onClick={signOut}
+      className="mt-5 min-h-11 cursor-pointer rounded-lg bg-amber-500 px-4 py-2 font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600"
+    >
       Sign out
     </button>
   )
@@ -36,9 +39,12 @@ function Register({ session }) {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex shrink-0 items-center justify-between bg-stone-900 px-6 py-3 text-stone-50">
-        <span className="text-lg font-bold">Villamer's Pizzeria</span>
-        <button onClick={signOut} className="min-h-11 rounded-lg border border-stone-600 px-4 py-2 text-sm font-medium active:bg-stone-800">
+      <header className="flex shrink-0 items-center justify-between gap-3 bg-stone-900 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-stone-50 sm:pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pb-3 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
+        <span className="truncate text-base font-bold sm:text-lg">Villamer's Pizzeria</span>
+        <button
+          onClick={signOut}
+          className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-stone-600 px-4 py-2 text-sm font-medium hover:bg-stone-800 active:bg-stone-800"
+        >
           Sign out
         </button>
       </header>

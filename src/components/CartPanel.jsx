@@ -21,23 +21,30 @@ export default function CartPanel({
   onClear,
   onCheckout,
   onCloseMobile,
+  isDrawer = false,
 }) {
   return (
     <aside className="flex h-full min-h-0 flex-col bg-white">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-bold text-stone-900">Current Order</h2>
-          <span className="rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-bold text-stone-800">
+      <div
+        className={`flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 px-3.5 lg:px-4 ${
+          isDrawer
+            ? 'pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 lg:py-3'
+            : 'py-2.5 lg:py-3'
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="truncate text-lg font-bold text-stone-900">Current Order</h2>
+          <span className="shrink-0 rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-bold text-stone-800 tabular-nums">
             {itemCount}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {items.length > 0 && (
             <button
               type="button"
               onClick={onClear}
-              className="min-h-11 rounded-xl px-3 text-sm font-semibold text-red-700 active:bg-red-50"
+              className="min-h-11 cursor-pointer rounded-xl px-3 text-sm font-semibold text-red-700 hover:bg-red-50 active:bg-red-50"
             >
               Clear
             </button>
@@ -46,7 +53,7 @@ export default function CartPanel({
             <button
               type="button"
               onClick={onCloseMobile}
-              className="min-h-11 rounded-xl border border-stone-300 px-3.5 text-sm font-semibold text-stone-700 active:bg-stone-100"
+              className="min-h-11 cursor-pointer rounded-xl border border-stone-300 px-3.5 text-sm font-semibold text-stone-700 hover:bg-stone-100 active:bg-stone-100"
             >
               Close
             </button>
@@ -54,7 +61,7 @@ export default function CartPanel({
         </div>
       </div>
 
-      <div className="shrink-0 border-b border-stone-200 px-4 py-3">
+      <div className="shrink-0 border-b border-stone-200 px-3.5 py-2.5 lg:px-4 lg:py-3">
         <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-stone-100 p-1" role="group" aria-label="Order type">
           {ORDER_TYPES.map((type) => {
             const active = orderType === type
@@ -64,10 +71,10 @@ export default function CartPanel({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onOrderTypeChange(type)}
-                className={`min-h-11 rounded-lg text-sm font-bold transition ${
+                className={`min-h-11 cursor-pointer rounded-lg text-sm font-bold transition ${
                   active
                     ? 'bg-stone-900 text-stone-50 shadow-xs'
-                    : 'text-stone-700 active:bg-stone-200'
+                    : 'text-stone-700 hover:bg-stone-200/70 active:bg-stone-200'
                 }`}
               >
                 {ORDER_TYPE_LABEL[type]}
@@ -77,7 +84,7 @@ export default function CartPanel({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-3">
+      <div className="flex-1 overflow-y-auto px-3.5 py-2.5 lg:px-4 lg:py-3">
         {items.length === 0 ? (
           <div className="flex h-full min-h-40 items-center justify-center text-center">
             <p className="text-sm font-medium text-stone-500">
@@ -85,7 +92,7 @@ export default function CartPanel({
             </p>
           </div>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-2.5 lg:space-y-3">
             {items.map((item) => {
               const subtitle = [item.variantName, item.modifierName].filter(Boolean).join(' · ')
               const lineSubtotal = fromCentavos(toCentavos(item.unitPrice) * item.quantity)
@@ -93,19 +100,19 @@ export default function CartPanel({
               return (
                 <li
                   key={item.key}
-                  className="rounded-xl border border-stone-200 bg-stone-50/70 p-3"
+                  className="rounded-xl border border-stone-200 bg-stone-50/70 p-2.5 lg:p-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-semibold text-stone-900">{item.productName}</p>
+                      <p className="break-words font-semibold text-stone-900">{item.productName}</p>
                       {subtitle && (
-                        <p className="mt-0.5 text-sm text-stone-600">{subtitle}</p>
+                        <p className="mt-0.5 break-words text-sm text-stone-600">{subtitle}</p>
                       )}
-                      <p className="mt-0.5 text-xs text-stone-500">
+                      <p className="mt-0.5 text-xs text-stone-500 tabular-nums">
                         {peso(item.unitPrice)} each
                       </p>
                     </div>
-                    <span className="shrink-0 font-bold text-stone-900">
+                    <span className="shrink-0 font-bold text-stone-900 tabular-nums">
                       {peso(lineSubtotal)}
                     </span>
                   </div>
@@ -116,11 +123,11 @@ export default function CartPanel({
                         type="button"
                         aria-label={`Decrease quantity of ${item.productName}`}
                         onClick={() => onSetQuantity(item.key, item.quantity - 1)}
-                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 active:bg-stone-100"
+                        className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 hover:bg-stone-100 active:bg-stone-100"
                       >
                         −
                       </button>
-                      <span className="min-w-8 text-center text-base font-bold text-stone-900">
+                      <span className="min-w-8 text-center text-base font-bold text-stone-900 tabular-nums">
                         {item.quantity}
                       </span>
                       <button
@@ -128,7 +135,7 @@ export default function CartPanel({
                         aria-label={`Increase quantity of ${item.productName}`}
                         disabled={item.quantity >= MAX_ITEM_QUANTITY}
                         onClick={() => onSetQuantity(item.key, item.quantity + 1)}
-                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 active:bg-stone-100 disabled:opacity-40"
+                        className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 hover:bg-stone-100 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         +
                       </button>
@@ -137,7 +144,7 @@ export default function CartPanel({
                     <button
                       type="button"
                       onClick={() => onRemoveItem(item.key)}
-                      className="min-h-11 rounded-xl px-3 text-sm font-medium text-stone-600 active:bg-stone-200 active:text-stone-900"
+                      className="min-h-11 cursor-pointer rounded-xl px-3 text-sm font-medium text-stone-600 hover:bg-stone-200/70 active:bg-stone-200 active:text-stone-900"
                     >
                       Remove
                     </button>
@@ -149,7 +156,11 @@ export default function CartPanel({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-stone-200 bg-stone-50 p-4">
+      <div
+        className={`shrink-0 border-t border-stone-200 bg-stone-50 px-3.5 pt-3 lg:px-4 lg:pt-3.5 ${
+          isDrawer ? 'pb-[calc(0.875rem+env(safe-area-inset-bottom))]' : 'pb-3.5 lg:pb-4'
+        }`}
+      >
         <label htmlFor="order-notes" className="sr-only">
           Order notes
         </label>
@@ -160,19 +171,19 @@ export default function CartPanel({
           value={notes}
           onChange={(e) => onNotesChange(e.target.value)}
           placeholder="Order notes (e.g. extra crispy, cut in 8)"
-          className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400"
+          className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400"
         />
 
         <div className="mt-3 flex items-baseline justify-between">
           <span className="text-base font-semibold text-stone-700">Total</span>
-          <span className="text-2xl font-bold text-stone-900">{peso(total)}</span>
+          <span className="text-2xl font-bold text-stone-900 tabular-nums">{peso(total)}</span>
         </div>
 
         <button
           type="button"
           disabled={items.length === 0}
           onClick={onCheckout}
-          className="mt-3 min-h-12 w-full rounded-xl bg-amber-500 px-4 py-3 text-lg font-bold text-stone-900 active:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-3 min-h-12 w-full cursor-pointer rounded-xl bg-amber-500 px-4 py-3 text-lg font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Charge {peso(total)}
         </button>
