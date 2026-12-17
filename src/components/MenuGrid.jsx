@@ -1,5 +1,6 @@
 import { peso } from '../lib/format'
 import { CATEGORY_LABEL, getDisplayPrice } from '../lib/order'
+import ProductImage from './ProductImage'
 
 function getOptionHint(product) {
   const hasVariants = (product.product_variants?.length ?? 0) > 0
@@ -155,7 +156,7 @@ export default function MenuGrid({
                 type="button"
                 disabled={!available}
                 onClick={() => onSelectProduct(product)}
-                className={`relative flex min-h-28 flex-col justify-between rounded-2xl border p-3 text-left transition sm:min-h-34 sm:p-4 ${
+                className={`group relative flex flex-col overflow-hidden rounded-2xl border p-0 text-left transition ${
                   available
                     ? qtyInCart > 0
                       ? 'cursor-pointer border-amber-400/90 bg-amber-50/25 shadow-xs hover:border-amber-500 hover:shadow-sm active:scale-[0.98] active:bg-amber-50/50'
@@ -163,40 +164,54 @@ export default function MenuGrid({
                     : 'cursor-not-allowed border-stone-200 bg-stone-100/80 opacity-60'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="line-clamp-2 text-sm font-bold leading-snug text-stone-900 sm:text-base">
-                    {product.name}
-                  </span>
-                  {qtyInCart > 0 && (
-                    <span
-                      aria-label={`${qtyInCart} in order`}
-                      className="inline-flex min-w-7 shrink-0 items-center justify-center rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-stone-900 tabular-nums"
-                    >
-                      {qtyInCart}
-                    </span>
-                  )}
-                  {!available && (
-                    <span className="shrink-0 rounded-full bg-stone-300 px-2.5 py-0.5 text-xs font-semibold text-stone-800">
-                      Sold out
-                    </span>
+                <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-stone-100">
+                  <ProductImage
+                    product={product}
+                    className={`h-full w-full object-cover transition-transform duration-200 ${
+                      available ? 'group-hover:scale-105' : 'grayscale'
+                    }`}
+                  />
+                  {(qtyInCart > 0 || !available) && (
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                      {qtyInCart > 0 && (
+                        <span
+                          aria-label={`${qtyInCart} in order`}
+                          className="inline-flex min-w-7 shrink-0 items-center justify-center rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-stone-900 tabular-nums shadow-sm ring-2 ring-white"
+                        >
+                          {qtyInCart}
+                        </span>
+                      )}
+                      {!available && (
+                        <span className="shrink-0 rounded-full bg-stone-900/80 px-2.5 py-0.5 text-xs font-semibold text-stone-100 backdrop-blur-xs">
+                          Sold out
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
 
-                {product.description && (
-                  <p className="mt-1 line-clamp-2 text-xs text-stone-600 sm:mt-1.5 sm:text-sm">
-                    {product.description}
-                  </p>
-                )}
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:mt-4">
-                  <span className="whitespace-nowrap text-sm font-bold text-stone-900 tabular-nums sm:text-base">
-                    {isFrom ? `From ${peso(price)}` : peso(price)}
-                  </span>
-                  {optionHint && (
-                    <span className="shrink-0 rounded-lg bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600 sm:py-1 sm:text-xs">
-                      {optionHint}
+                <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-3.5">
+                  <div>
+                    <span className="line-clamp-2 text-sm font-bold leading-snug text-stone-900 sm:text-base">
+                      {product.name}
                     </span>
-                  )}
+                    {product.description && (
+                      <p className="mt-0.5 line-clamp-1 text-xs text-stone-600 sm:mt-1 sm:line-clamp-2 sm:text-sm">
+                        {product.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:mt-3">
+                    <span className="whitespace-nowrap text-sm font-bold text-stone-900 tabular-nums sm:text-base">
+                      {isFrom ? `From ${peso(price)}` : peso(price)}
+                    </span>
+                    {optionHint && (
+                      <span className="shrink-0 rounded-lg bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600 sm:py-1 sm:text-xs">
+                        {optionHint}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </button>
             )

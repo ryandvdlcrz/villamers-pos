@@ -6,6 +6,7 @@ import {
   MAX_ITEM_QUANTITY,
   toCentavos,
 } from '../lib/order'
+import ProductImage from './ProductImage'
 
 export default function ItemOptionsModal({ product, onAdd, onClose }) {
   const variants = product.product_variants ?? []
@@ -66,13 +67,18 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
         className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[90dvh] sm:max-w-lg sm:rounded-2xl md:max-w-xl"
       >
         <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-4 py-3.5 sm:px-6 sm:py-4">
-          <div className="min-w-0">
-            <h2 id="item-options-title" className="text-lg font-bold text-stone-900 sm:text-xl">
-              {product.name}
-            </h2>
-            {product.description && (
-              <p className="mt-0.5 text-sm text-stone-600">{product.description}</p>
-            )}
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-stone-100 sm:h-16 sm:w-16">
+              <ProductImage product={product} className="h-full w-full object-cover" />
+            </div>
+            <div className="min-w-0">
+              <h2 id="item-options-title" className="text-lg font-bold text-stone-900 sm:text-xl">
+                {product.name}
+              </h2>
+              {product.description && (
+                <p className="mt-0.5 text-sm text-stone-600">{product.description}</p>
+              )}
+            </div>
           </div>
           <button
             type="button"

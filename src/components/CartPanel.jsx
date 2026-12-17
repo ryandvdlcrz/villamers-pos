@@ -5,6 +5,7 @@ import {
   ORDER_TYPE_LABEL,
   toCentavos,
 } from '../lib/order'
+import ProductImage from './ProductImage'
 
 const ORDER_TYPES = ['take_out', 'dine_in']
 
@@ -103,14 +104,22 @@ export default function CartPanel({
                   className="rounded-xl border border-stone-200 bg-stone-50/70 p-2.5 lg:p-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="break-words font-semibold text-stone-900">{item.productName}</p>
-                      {subtitle && (
-                        <p className="mt-0.5 break-words text-sm text-stone-600">{subtitle}</p>
-                      )}
-                      <p className="mt-0.5 text-xs text-stone-500 tabular-nums">
-                        {peso(item.unitPrice)} each
-                      </p>
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-stone-200/70">
+                        <ProductImage
+                          product={{ name: item.productName }}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold text-stone-900">{item.productName}</p>
+                        {subtitle && (
+                          <p className="mt-0.5 break-words text-sm text-stone-600">{subtitle}</p>
+                        )}
+                        <p className="mt-0.5 text-xs text-stone-500 tabular-nums">
+                          {peso(item.unitPrice)} each
+                        </p>
+                      </div>
                     </div>
                     <span className="shrink-0 font-bold text-stone-900 tabular-nums">
                       {peso(lineSubtotal)}
