@@ -3,7 +3,7 @@ import { useSession } from './hooks/useSession'
 import { useOwnerAccess } from './hooks/useOwnerAccess'
 import Login from './components/Login'
 import Notice from './components/Notice'
-import MenuPreview from './components/MenuPreview'
+import PosRegister from './components/PosRegister'
 
 const signOut = () => supabase.auth.signOut()
 
@@ -35,14 +35,16 @@ function Register({ session }) {
   }
 
   return (
-    <div className="min-h-full">
-      <header className="flex items-center justify-between bg-stone-900 px-6 py-3 text-stone-50">
+    <div className="flex h-dvh flex-col overflow-hidden">
+      <header className="flex shrink-0 items-center justify-between bg-stone-900 px-6 py-3 text-stone-50">
         <span className="text-lg font-bold">Villamer's Pizzeria</span>
-        <button onClick={signOut} className="rounded-lg border border-stone-600 px-4 py-2 text-sm font-medium">
+        <button onClick={signOut} className="min-h-11 rounded-lg border border-stone-600 px-4 py-2 text-sm font-medium active:bg-stone-800">
           Sign out
         </button>
       </header>
-      <MenuPreview />
+      <main className="flex-1 min-h-0">
+        <PosRegister />
+      </main>
     </div>
   )
 }

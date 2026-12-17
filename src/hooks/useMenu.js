@@ -18,6 +18,7 @@ export function useMenu() {
       .order('category')
       .order('base_price')
       .order('price', { referencedTable: 'product_variants' })
+      .order('modifier_name', { referencedTable: 'product_modifiers' })
 
     if (error) setError(error.message)
     else { setError(null); setProducts(data) }

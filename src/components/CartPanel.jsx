@@ -1,0 +1,182 @@
+import { peso } from '../lib/format'
+import {
+  fromCentavos,
+  MAX_ITEM_QUANTITY,
+  ORDER_TYPE_LABEL,
+  toCentavos,
+} from '../lib/order'
+
+const ORDER_TYPES = ['take_out', 'dine_in']
+
+export default function CartPanel({
+  items,
+  orderType,
+  onOrderTypeChange,
+  notes,
+  onNotesChange,
+  itemCount,
+  total,
+  onSetQuantity,
+  onRemoveItem,
+  onClear,
+  onCheckout,
+  onCloseMobile,
+}) {
+  return (
+    <aside className="flex h-full min-h-0 flex-col bg-white">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-bold text-stone-900">Current Order</h2>
+          <span className="rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-bold text-stone-800">
+            {itemCount}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={onClear}
+              className="min-h-11 rounded-xl px-3 text-sm font-semibold text-red-700 active:bg-red-50"
+            >
+              Clear
+            </button>
+          )}
+          {onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="min-h-11 rounded-xl border border-stone-300 px-3.5 text-sm font-semibold text-stone-700 active:bg-stone-100"
+            >
+              Close
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="shrink-0 border-b border-stone-200 px-4 py-3">
+        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-stone-100 p-1" role="group" aria-label="Order type">
+          {ORDER_TYPES.map((type) => {
+            const active = orderType === type
+            return (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onOrderTypeChange(type)}
+                className={`min-h-11 rounded-lg text-sm font-bold transition ${
+                  active
+                    ? 'bg-stone-900 text-stone-50 shadow-xs'
+                    : 'text-stone-700 active:bg-stone-200'
+                }`}
+              >
+                {ORDER_TYPE_LABEL[type]}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 py-3">
+        {items.length === 0 ? (
+          <div className="flex h-full min-h-40 items-center justify-center text-center">
+            <p className="text-sm font-medium text-stone-500">
+              Tap menu items to start an order
+            </p>
+          </div>
+        ) : (
+          <ul className="space-y-3">
+            {items.map((item) => {
+              const subtitle = [item.variantName, item.modifierName].filter(Boolean).join(' · ')
+              const lineSubtotal = fromCentavos(toCentavos(item.unitPrice) * item.quantity)
+
+              return (
+                <li
+                  key={item.key}
+                  className="rounded-xl border border-stone-200 bg-stone-50/70 p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-stone-900">{item.productName}</p>
+                      {subtitle && (
+                        <p className="mt-0.5 text-sm text-stone-600">{subtitle}</p>
+                      )}
+                      <p className="mt-0.5 text-xs text-stone-500">
+                        {peso(item.unitPrice)} each
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-bold text-stone-900">
+                      {peso(lineSubtotal)}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        aria-label={`Decrease quantity of ${item.productName}`}
+                        onClick={() => onSetQuantity(item.key, item.quantity - 1)}
+                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 active:bg-stone-100"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-8 text-center text-base font-bold text-stone-900">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Increase quantity of ${item.productName}`}
+                        disabled={item.quantity >= MAX_ITEM_QUANTITY}
+                        onClick={() => onSetQuantity(item.key, item.quantity + 1)}
+                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 active:bg-stone-100 disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onRemoveItem(item.key)}
+                      className="min-h-11 rounded-xl px-3 text-sm font-medium text-stone-600 active:bg-stone-200 active:text-stone-900"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+
+      <div className="shrink-0 border-t border-stone-200 bg-stone-50 p-4">
+        <label htmlFor="order-notes" className="sr-only">
+          Order notes
+        </label>
+        <input
+          id="order-notes"
+          type="text"
+          maxLength={200}
+          value={notes}
+          onChange={(e) => onNotesChange(e.target.value)}
+          placeholder="Order notes (e.g. extra crispy, cut in 8)"
+          className="w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400"
+        />
+
+        <div className="mt-3 flex items-baseline justify-between">
+          <span className="text-base font-semibold text-stone-700">Total</span>
+          <span className="text-2xl font-bold text-stone-900">{peso(total)}</span>
+        </div>
+
+        <button
+          type="button"
+          disabled={items.length === 0}
+          onClick={onCheckout}
+          className="mt-3 min-h-12 w-full rounded-xl bg-amber-500 px-4 py-3 text-lg font-bold text-stone-900 active:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Charge {peso(total)}
+        </button>
+      </div>
+    </aside>
+  )
+}
