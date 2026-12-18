@@ -104,3 +104,94 @@ export function getQuickTenderAmounts(total) {
     .sort((a, b) => a - b)
     .slice(0, 4)
 }
+
+export function reconcileCartWithMenu(cartItems, products) {
+  if (!Array.isArray(cartItems) || cartItems.length === 0) {
+    return {
+      items: cartItems,
+      changed: false,
+      priceChangedItems: [],
+      newlyUnavailableItems: [],
+    }
+  }
+
+  const productById = new Map((products ?? []).map((p) => [p.id, p]))
+  let changed = false
+  const priceChangedItems = []
+  const newlyUnavailableItems = []
+
+  const nextItems = cartItems.map((item) => {
+    const product = productById.get(item.productId)
+    let unavailableReason = null
+    let nextProductName = item.productName
+    let nextVariantName = item.variantName ?? null
+    let nextModifierName = item.modifierName ?? null
+    let nextUnitPrice = item.unitPrice
+
+    if (!product) {
+      unavailableReason = 'Removed from menu'
+    } else {
+      nextProductName = product.name
+      const variants = product.product_variants ?? []
+      const modifiers = product.product_modifiers ?? []
+      const variant = item.variantId
+        ? variants.find((v) => v.id === item.variantId) ?? null
+        : null
+      const modifier = item.modifierId
+        ? modifiers.find((m) => m.id === item.modifierId) ?? null
+        : null
+
+      if (product.is_available === false) {
+        unavailableReason = 'Sold out'
+      } else if (variants.length > 0 && !variant) {
+        unavailableReason = 'Size no longer available'
+      } else if (variants.length === 0 && item.variantId) {
+        unavailableReason = 'Options changed'
+      } else if (modifiers.length > 0 && !modifier) {
+        unavailableReason = 'Flavor no longer available'
+      } else if (modifiers.length === 0 && item.modifierId) {
+        unavailableReason = 'Options changed'
+      } else {
+        nextVariantName = variant?.variant_name ?? null
+        nextModifierName = modifier?.modifier_name ?? null
+        nextUnitPrice = getUnitPrice(product, variant)
+      }
+    }
+
+    const prevReason = item.unavailableReason ?? null
+    if (unavailableReason && !prevReason) {
+      newlyUnavailableItems.push(nextProductName)
+    }
+    if (!unavailableReason && toCentavos(nextUnitPrice) !== toCentavos(item.unitPrice)) {
+      priceChangedItems.push(nextProductName)
+    }
+
+    const lineChanged =
+      unavailableReason !== prevReason ||
+      nextProductName !== item.productName ||
+      nextVariantName !== (item.variantName ?? null) ||
+      nextModifierName !== (item.modifierName ?? null) ||
+      toCentavos(nextUnitPrice) !== toCentavos(item.unitPrice)
+
+    if (!lineChanged) {
+      return item
+    }
+
+    changed = true
+    return {
+      ...item,
+      productName: nextProductName,
+      variantName: nextVariantName,
+      modifierName: nextModifierName,
+      unitPrice: nextUnitPrice,
+      unavailableReason,
+    }
+  })
+
+  return {
+    items: changed ? nextItems : cartItems,
+    changed,
+    priceChangedItems,
+    newlyUnavailableItems,
+  }
+}

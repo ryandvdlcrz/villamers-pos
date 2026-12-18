@@ -4,6 +4,7 @@ import {
   getUnitPrice,
   makeLineKey,
   MAX_ITEM_QUANTITY,
+  reconcileCartWithMenu,
 } from '../lib/order'
 
 function clampQuantity(qty) {
@@ -39,12 +40,18 @@ export function useCart() {
             modifierName: modifier?.modifier_name ?? null,
             unitPrice,
             quantity: qtyToAdd,
+            unavailableReason: null,
           },
         ]
       }
       return prev.map((item, i) =>
         i === idx
-          ? { ...item, quantity: Math.min(MAX_ITEM_QUANTITY, item.quantity + qtyToAdd) }
+          ? {
+              ...item,
+              unitPrice,
+              unavailableReason: null,
+              quantity: Math.min(MAX_ITEM_QUANTITY, item.quantity + qtyToAdd),
+            }
           : item
       )
     })
@@ -66,6 +73,17 @@ export function useCart() {
     setItems((prev) => prev.filter((item) => item.key !== key))
   }, [])
 
+  const removeUnavailableItems = useCallback(() => {
+    setItems((prev) => prev.filter((item) => !item.unavailableReason))
+  }, [])
+
+  const syncWithMenu = useCallback((products) => {
+    setItems((prev) => {
+      const { items: nextItems, changed } = reconcileCartWithMenu(prev, products)
+      return changed ? nextItems : prev
+    })
+  }, [])
+
   const clearCart = useCallback(() => {
     setItems([])
     setNotes('')
@@ -73,6 +91,11 @@ export function useCart() {
   }, [])
 
   const summary = useMemo(() => calculateCartSummary(items), [items])
+
+  const unavailableCount = useMemo(
+    () => items.filter((item) => Boolean(item.unavailableReason)).length,
+    [items]
+  )
 
   const productQuantities = useMemo(() => {
     const counts = {}
@@ -91,10 +114,13 @@ export function useCart() {
     addItem,
     setQuantity,
     removeItem,
+    removeUnavailableItems,
+    syncWithMenu,
     clearCart,
     itemCount: summary.itemCount,
     total: summary.total,
     totalCents: summary.totalCents,
+    unavailableCount,
     productQuantities,
   }
 }

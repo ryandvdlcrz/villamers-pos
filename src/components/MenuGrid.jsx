@@ -14,7 +14,11 @@ function getOptionHint(product) {
 export default function MenuGrid({
   products,
   loading,
+  refreshing = false,
   error,
+  realtimeStatus = 'connecting',
+  liveNotice = null,
+  onDismissLiveNotice,
   reload,
   selectedCategory,
   onSelectCategory,
@@ -110,31 +114,75 @@ export default function MenuGrid({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={reload}
-          disabled={loading}
-          aria-label={loading ? 'Refreshing menu' : 'Refresh menu'}
-          title="Refresh menu"
-          className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-100 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            className={`h-4 w-4 shrink-0 ${loading ? 'animate-spin' : ''}`}
+        <div className="flex shrink-0 items-center gap-2">
+          <span
+            title={
+              realtimeStatus === 'live'
+                ? 'Menu updates automatically from Owner Admin'
+                : 'Connecting to live menu updates'
+            }
+            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+              realtimeStatus === 'live'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-amber-200 bg-amber-50 text-amber-800'
+            }`}
           >
-            <path
-              fillRule="evenodd"
-              d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z"
-              clipRule="evenodd"
+            <span
+              className={`h-2 w-2 rounded-full ${
+                realtimeStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'
+              }`}
             />
-          </svg>
-          <span className="hidden @[520px]:inline">
-            {loading ? 'Refreshing…' : 'Refresh menu'}
+            <span>{realtimeStatus === 'live' ? 'Live' : 'Syncing'}</span>
           </span>
-        </button>
+
+          <button
+            type="button"
+            onClick={reload}
+            disabled={loading || refreshing}
+            aria-label={loading || refreshing ? 'Refreshing menu' : 'Refresh menu'}
+            title="Refresh menu"
+            className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-100 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className={`h-4 w-4 shrink-0 ${loading || refreshing ? 'animate-spin' : ''}`}
+            >
+              <path
+                fillRule="evenodd"
+                d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z"
+                clipRule="evenodd"
+              />
+            </svg>
+            <span className="hidden @[520px]:inline">
+              {loading || refreshing ? 'Refreshing…' : 'Refresh menu'}
+            </span>
+          </button>
+        </div>
       </div>
+
+      {liveNotice && (
+        <div
+          role="status"
+          className={`mx-3 mt-3 flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold sm:mx-4 sm:text-sm ${
+            liveNotice.tone === 'warning'
+              ? 'border-amber-300 bg-amber-50 text-amber-900'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          <span>{liveNotice.message}</span>
+          {onDismissLiveNotice && (
+            <button
+              type="button"
+              onClick={onDismissLiveNotice}
+              className="cursor-pointer rounded-lg px-2 py-0.5 text-xs font-bold opacity-75 hover:opacity-100"
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="mx-3 mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700 sm:mx-4">

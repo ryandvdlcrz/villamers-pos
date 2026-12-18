@@ -72,7 +72,8 @@ export default function CheckoutModal({
     }
   }, [paymentMethod, tenderedInput, totalCents])
 
-  const canSubmit = !submitting && items.length > 0 && cashEvaluation.valid
+  const hasUnavailable = items.some((item) => Boolean(item.unavailableReason))
+  const canSubmit = !submitting && items.length > 0 && !hasUnavailable && cashEvaluation.valid
 
   function handleSubmit(e) {
     e.preventDefault()
@@ -137,6 +138,11 @@ export default function CheckoutModal({
                         <span className="min-w-0 break-words text-stone-800">
                           <span className="font-semibold">{item.quantity}×</span> {item.productName}
                           {details ? ` (${details})` : ''}
+                          {item.unavailableReason && (
+                            <span className="ml-1.5 inline-flex items-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                              {item.unavailableReason}
+                            </span>
+                          )}
                         </span>
                         <span className="shrink-0 font-semibold text-stone-900 tabular-nums">
                           {peso(lineTotal)}
@@ -283,6 +289,12 @@ export default function CheckoutModal({
                     className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-base text-stone-900 placeholder:text-stone-400"
                   />
                 </section>
+              )}
+
+              {hasUnavailable && (
+                <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+                  One or more items in this order just became unavailable. Go back and remove them before placing the order.
+                </div>
               )}
 
               {error && (

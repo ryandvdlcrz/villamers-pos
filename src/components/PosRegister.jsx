@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { peso } from '../lib/format'
 import { buildCreateOrderArgs, ORDER_TYPE_LABEL } from '../lib/order'
@@ -13,7 +13,15 @@ import OrderConfirmationModal from './OrderConfirmationModal'
 const DOCKED_MEDIA_QUERY = '(min-width: 768px) and (min-height: 500px)'
 
 export default function PosRegister() {
-  const { products, loading, error, reload } = useMenu()
+  const {
+    products,
+    loading,
+    refreshing,
+    error,
+    realtimeStatus,
+    hasLoaded,
+    reload,
+  } = useMenu()
   const {
     items,
     orderType,
@@ -23,22 +31,97 @@ export default function PosRegister() {
     addItem,
     setQuantity,
     removeItem,
+    removeUnavailableItems,
+    syncWithMenu,
     clearCart,
     itemCount,
     total,
     totalCents,
+    unavailableCount,
     productQuantities,
   } = useCart()
 
   const [selectedCategory, setSelectedCategory] = useState('all')
-  const [optionProduct, setOptionProduct] = useState(null)
+  const [optionProductId, setOptionProductId] = useState(null)
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [checkoutError, setCheckoutError] = useState('')
   const [confirmedOrder, setConfirmedOrder] = useState(null)
+  const [liveNotice, setLiveNotice] = useState(null)
 
   const submittingRef = useRef(false)
+  const prevProductsRef = useRef(null)
+
+  const optionProduct = useMemo(
+    () => products.find((p) => p.id === optionProductId) ?? null,
+    [products, optionProductId]
+  )
+
+  useEffect(() => {
+    if (!hasLoaded) return
+
+    syncWithMenu(products)
+
+    if (optionProductId) {
+      const currentOption = products.find((p) => p.id === optionProductId)
+      if (!currentOption || currentOption.is_available === false) {
+        setOptionProductId(null)
+        if (currentOption) {
+          setLiveNotice({
+            tone: 'warning',
+            message: `${currentOption.name} was just marked Sold Out.`,
+          })
+        } else {
+          setLiveNotice({
+            tone: 'warning',
+            message: 'That menu item was just removed by the owner.',
+          })
+        }
+      }
+    }
+
+    const prevList = prevProductsRef.current
+    if (prevList) {
+      const prevById = new Map(prevList.map((p) => [p.id, p]))
+      const newlySoldOut = []
+      const newlyRestored = []
+
+      for (const product of products) {
+        const prev = prevById.get(product.id)
+        if (!prev) continue
+        const wasAvailable = prev.is_available !== false
+        const isAvailable = product.is_available !== false
+        if (wasAvailable && !isAvailable) {
+          newlySoldOut.push(product.name)
+        } else if (!wasAvailable && isAvailable) {
+          newlyRestored.push(product.name)
+        }
+      }
+
+      if (newlySoldOut.length > 0) {
+        const message =
+          newlySoldOut.length === 1
+            ? `${newlySoldOut[0]} marked Sold Out`
+            : `${newlySoldOut.length} items marked Sold Out`
+        setLiveNotice({ tone: 'warning', message })
+      } else if (newlyRestored.length > 0) {
+        const message =
+          newlyRestored.length === 1
+            ? `${newlyRestored[0]} is back in stock`
+            : `${newlyRestored.length} items are back in stock`
+        setLiveNotice({ tone: 'info', message })
+      }
+    }
+
+    prevProductsRef.current = products
+  }, [hasLoaded, optionProductId, products, syncWithMenu])
+
+  useEffect(() => {
+    if (!liveNotice) return undefined
+    const timer = setTimeout(() => setLiveNotice(null), 5000)
+    return () => clearTimeout(timer)
+  }, [liveNotice])
 
   useEffect(() => {
     const media = window.matchMedia(DOCKED_MEDIA_QUERY)
@@ -65,20 +148,24 @@ export default function PosRegister() {
       (product.product_variants?.length ?? 0) > 0 ||
       (product.product_modifiers?.length ?? 0) > 0
     if (hasOptions) {
-      setOptionProduct(product)
+      setOptionProductId(product.id)
     } else {
       addItem(product)
     }
   }
 
   function openCheckout() {
-    if (items.length === 0) return
+    if (items.length === 0 || unavailableCount > 0) return
     setCheckoutError('')
     setCheckoutOpen(true)
   }
 
   async function handlePlaceOrder({ paymentMethod, amountTendered, paymentReference }) {
     if (submittingRef.current) return
+    if (unavailableCount > 0) {
+      setCheckoutError('Remove sold-out or unavailable items before placing the order.')
+      return
+    }
     submittingRef.current = true
     setSubmitting(true)
     setCheckoutError('')
@@ -102,7 +189,7 @@ export default function PosRegister() {
       if (rpcError) {
         const message = rpcError.message || 'Could not place order. Please try again.'
         setCheckoutError(message)
-        if (/unavailable|not found/i.test(message)) {
+        if (/unavailable|not found|required/i.test(message)) {
           reload()
         }
         return
@@ -141,8 +228,10 @@ export default function PosRegister() {
         onNotesChange={setNotes}
         itemCount={itemCount}
         total={total}
+        unavailableCount={unavailableCount}
         onSetQuantity={setQuantity}
         onRemoveItem={removeItem}
+        onRemoveUnavailable={removeUnavailableItems}
         onClear={clearCart}
         onCheckout={openCheckout}
         isDrawer={isDrawer}
@@ -157,7 +246,11 @@ export default function PosRegister() {
         <MenuGrid
           products={products}
           loading={loading}
+          refreshing={refreshing}
           error={error}
+          realtimeStatus={realtimeStatus}
+          liveNotice={liveNotice}
+          onDismissLiveNotice={() => setLiveNotice(null)}
           reload={reload}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
@@ -214,7 +307,7 @@ export default function PosRegister() {
         <ItemOptionsModal
           product={optionProduct}
           onAdd={addItem}
-          onClose={() => setOptionProduct(null)}
+          onClose={() => setOptionProductId(null)}
         />
       )}
 

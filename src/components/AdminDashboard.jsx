@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { formatManilaTime, peso } from '../lib/format'
 import { computeInventorySummary } from '../lib/inventory'
+import { computeMenuSummary } from '../lib/menu'
 import { PAYMENT_METHOD_LABEL } from '../lib/order'
 import { buildSalesAnalytics, SALES_RANGES } from '../lib/sales'
 import { useInventory } from '../hooks/useInventory'
+import { useMenuManager } from '../hooks/useMenuManager'
 import { useSalesHistory, useDaySalesHistory } from '../hooks/useSalesHistory'
 import InventoryItemModal from './InventoryItemModal'
 import InventoryPanel from './InventoryPanel'
+import MenuItemModal from './MenuItemModal'
+import MenuManagerPanel from './MenuManagerPanel'
 import SalesTrendChart from './SalesTrendChart'
 import SalesHistoryList from './SalesHistoryList'
 import SaleDetailModal from './SaleDetailModal'
@@ -14,7 +18,10 @@ import StockMovementModal from './StockMovementModal'
 
 function getAdminSectionFromLocation() {
   if (typeof window === 'undefined') return 'sales'
-  return window.location.pathname.startsWith('/admin/inventory') ? 'inventory' : 'sales'
+  const pathname = window.location.pathname
+  if (pathname.startsWith('/admin/menu')) return 'menu'
+  if (pathname.startsWith('/admin/inventory')) return 'inventory'
+  return 'sales'
 }
 
 function TrendPill({ trend, comparisonLabel, isCurrency = false }) {
@@ -68,11 +75,13 @@ export default function AdminDashboard() {
     mode: 'stock_in',
     itemId: '',
   })
+  const [menuModalState, setMenuModalState] = useState({ open: false, product: null })
 
   const { orders, loading, refreshing, error, lastUpdated, reload, cancelOrder } =
     useSalesHistory(range)
   const dayHistory = useDaySalesHistory(historyDate)
   const inventory = useInventory()
+  const menuAdmin = useMenuManager()
 
   useEffect(() => {
     const onPopState = () => setSection(getAdminSectionFromLocation())
@@ -82,7 +91,12 @@ export default function AdminDashboard() {
 
   function switchSection(nextSection) {
     setSection(nextSection)
-    const targetPath = nextSection === 'inventory' ? '/admin/inventory' : '/admin'
+    const targetPath =
+      nextSection === 'menu'
+        ? '/admin/menu'
+        : nextSection === 'inventory'
+          ? '/admin/inventory'
+          : '/admin'
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, '', targetPath)
     }
@@ -91,6 +105,11 @@ export default function AdminDashboard() {
   const inventorySummary = useMemo(
     () => computeInventorySummary(inventory.items, inventory.movements),
     [inventory.items, inventory.movements]
+  )
+
+  const menuSummary = useMemo(
+    () => computeMenuSummary(menuAdmin.products),
+    [menuAdmin.products]
   )
 
   const rangeMeta = SALES_RANGES.find((r) => r.id === range) ?? SALES_RANGES[1]
@@ -109,6 +128,10 @@ export default function AdminDashboard() {
   )
 
   function handleRefresh() {
+    if (section === 'menu') {
+      menuAdmin.reload()
+      return
+    }
     if (section === 'inventory') {
       inventory.reload()
       return
@@ -128,8 +151,17 @@ export default function AdminDashboard() {
   const visibleTopItems = topItems.slice(0, 4)
   const maxTopRevenue = visibleTopItems.length > 0 ? visibleTopItems[0].revenueCents : 0
   const isBusyRefreshing =
-    section === 'inventory' ? inventory.loading || inventory.refreshing : loading || refreshing
-  const activeLastUpdated = section === 'inventory' ? inventory.lastUpdated : lastUpdated
+    section === 'menu'
+      ? menuAdmin.loading || menuAdmin.refreshing
+      : section === 'inventory'
+        ? inventory.loading || inventory.refreshing
+        : loading || refreshing
+  const activeLastUpdated =
+    section === 'menu'
+      ? menuAdmin.lastUpdated
+      : section === 'inventory'
+        ? inventory.lastUpdated
+        : lastUpdated
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:overflow-hidden">
@@ -153,6 +185,24 @@ export default function AdminDashboard() {
               }`}
             >
               Sales
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'menu'}
+              onClick={() => switchSection('menu')}
+              className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-extrabold transition-colors sm:text-sm ${
+                section === 'menu'
+                  ? 'bg-ink text-white shadow-xs'
+                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+              }`}
+            >
+              <span>Menu</span>
+              {menuSummary.soldOutCount > 0 && (
+                <span className="inline-flex items-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white tabular-nums">
+                  {menuSummary.soldOutCount}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -181,7 +231,11 @@ export default function AdminDashboard() {
           </div>
 
           <h1 className="hidden truncate text-base font-extrabold text-stone-900 sm:block sm:text-lg">
-            {section === 'inventory' ? 'Inventory Management' : 'Sales Overview'}
+            {section === 'menu'
+              ? 'Menu & Sold-Out Manager'
+              : section === 'inventory'
+                ? 'Inventory Management'
+                : 'Sales Overview'}
           </h1>
 
           <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
@@ -196,7 +250,15 @@ export default function AdminDashboard() {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {section === 'inventory' ? (
+          {section === 'menu' ? (
+            <button
+              type="button"
+              onClick={() => setMenuModalState({ open: true, product: null })}
+              className="min-h-10 cursor-pointer rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-brand-500 active:bg-brand-700 sm:text-sm"
+            >
+              + Add Menu Item
+            </button>
+          ) : section === 'inventory' ? (
             !inventory.missingSchema && (
               <>
                 <button
@@ -279,7 +341,14 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {section === 'inventory' ? (
+      {section === 'menu' ? (
+        <MenuManagerPanel
+          menu={menuAdmin}
+          summary={menuSummary}
+          onAddProduct={() => setMenuModalState({ open: true, product: null })}
+          onEditProduct={(product) => setMenuModalState({ open: true, product })}
+        />
+      ) : section === 'inventory' ? (
         <InventoryPanel
           inventory={inventory}
           summary={inventorySummary}
@@ -519,6 +588,14 @@ export default function AdminDashboard() {
         items={inventory.items}
         onClose={() => setMovementModalState({ open: false, mode: 'stock_in', itemId: '' })}
         onSubmit={inventory.recordMovement}
+      />
+
+      <MenuItemModal
+        open={menuModalState.open}
+        product={menuModalState.product}
+        onClose={() => setMenuModalState({ open: false, product: null })}
+        onSave={menuAdmin.saveProduct}
+        onDelete={menuAdmin.deleteProduct}
       />
     </div>
   )
