@@ -6,7 +6,7 @@ Needs Node 22.12 or newer.
 ## Portals & Roles
 
 - **`/` — Cashier POS Register**: Restricted to cashier accounts (`public.cashier_emails`, `role = 'cashier'`). Cashiers can take orders and view the menu, and cannot view sales history, trend graphs, or admin routes.
-- **`/admin` — Owner Admin Portal**: Restricted to owner accounts (`public.owner_emails`, `role = 'owner'`). Shows live sales history, up/down sales trend graphs, item/payment breakdowns, CSV export, and order cancellation.
+- **`/admin` — Owner Admin Portal**: Restricted to owner accounts (`public.owner_emails`, `role = 'owner'`). Shows live sales history, up/down sales trend graphs, item/payment breakdowns, CSV export, order cancellation, and the **Inventory** tab (`/admin/inventory` — ingredient/supply catalog, stock-in, waste logging, stock adjustments, low-stock alerts, and movement audit history).
 
 ## Run it
 
@@ -17,10 +17,10 @@ Needs Node 22.12 or newer.
 
 ## Database
 
-`supabase/migrations/` holds the schema, backend, and role separation (`20260103_roles.sql`), in order. `supabase/seed.sql` is the menu.
+`supabase/migrations/` holds the schema, backend, role separation (`20260103_roles.sql`), and inventory (`20260104_inventory.sql`), in order. `supabase/seed.sql` is the menu.
 For a brand-new Supabase project, paste `supabase/setup_all.sql` into the SQL Editor once
 (edit the owner email in Part 2 and cashier email in Part 3, see "EDIT THIS LINE").
-For an existing database that already ran `20260102_backend.sql`, run `supabase/migrations/20260103_roles.sql`, add cashier email(s) to `public.cashier_emails`, and create their confirmed users in Supabase Authentication > Users.
+For an existing database that already ran `20260102_backend.sql`, run `supabase/migrations/20260103_roles.sql` and `supabase/migrations/20260104_inventory.sql`, add cashier email(s) to `public.cashier_emails`, and create their confirmed users in Supabase Authentication > Users.
 
 ## Handoff to the owner
 
@@ -30,5 +30,5 @@ For an existing database that already ran `20260102_backend.sql`, run `supabase/
 
 ## Status
 
-Done: login, owner/cashier role separation (RLS + separate `/admin` and `/` portals), menu loading, order entry, owner sales history & trend graph, PWA setup.
+Done: login, owner/cashier role separation (RLS + separate `/admin` and `/` portals), menu loading, order entry, owner sales history & trend graph, Phase 1 inventory system (catalog, stock-in, waste/adjustment ledger, low-stock alerts), PWA setup.
 Next: kitchen screen, receipt printing.

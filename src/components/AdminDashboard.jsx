@@ -1,11 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { formatManilaTime, peso } from '../lib/format'
+import { computeInventorySummary } from '../lib/inventory'
 import { PAYMENT_METHOD_LABEL } from '../lib/order'
 import { buildSalesAnalytics, SALES_RANGES } from '../lib/sales'
+import { useInventory } from '../hooks/useInventory'
 import { useSalesHistory, useDaySalesHistory } from '../hooks/useSalesHistory'
+import InventoryItemModal from './InventoryItemModal'
+import InventoryPanel from './InventoryPanel'
 import SalesTrendChart from './SalesTrendChart'
 import SalesHistoryList from './SalesHistoryList'
 import SaleDetailModal from './SaleDetailModal'
+import StockMovementModal from './StockMovementModal'
+
+function getAdminSectionFromLocation() {
+  if (typeof window === 'undefined') return 'sales'
+  return window.location.pathname.startsWith('/admin/inventory') ? 'inventory' : 'sales'
+}
 
 function TrendPill({ trend, comparisonLabel, isCurrency = false }) {
   const { direction, percentChange, diff, hasBaseline } = trend
@@ -47,13 +57,41 @@ function TrendPill({ trend, comparisonLabel, isCurrency = false }) {
 }
 
 export default function AdminDashboard() {
+  const [section, setSection] = useState(() => getAdminSectionFromLocation())
   const [range, setRange] = useState('7d')
   const [historyDate, setHistoryDate] = useState('')
   const [selectedOrderId, setSelectedOrderId] = useState(null)
 
+  const [itemModalState, setItemModalState] = useState({ open: false, item: null })
+  const [movementModalState, setMovementModalState] = useState({
+    open: false,
+    mode: 'stock_in',
+    itemId: '',
+  })
+
   const { orders, loading, refreshing, error, lastUpdated, reload, cancelOrder } =
     useSalesHistory(range)
   const dayHistory = useDaySalesHistory(historyDate)
+  const inventory = useInventory()
+
+  useEffect(() => {
+    const onPopState = () => setSection(getAdminSectionFromLocation())
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  function switchSection(nextSection) {
+    setSection(nextSection)
+    const targetPath = nextSection === 'inventory' ? '/admin/inventory' : '/admin'
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath)
+    }
+  }
+
+  const inventorySummary = useMemo(
+    () => computeInventorySummary(inventory.items, inventory.movements),
+    [inventory.items, inventory.movements]
+  )
 
   const rangeMeta = SALES_RANGES.find((r) => r.id === range) ?? SALES_RANGES[1]
 
@@ -71,6 +109,10 @@ export default function AdminDashboard() {
   )
 
   function handleRefresh() {
+    if (section === 'inventory') {
+      inventory.reload()
+      return
+    }
     reload()
     if (historyDate) dayHistory.reload()
   }
@@ -85,56 +127,144 @@ export default function AdminDashboard() {
 
   const visibleTopItems = topItems.slice(0, 4)
   const maxTopRevenue = visibleTopItems.length > 0 ? visibleTopItems[0].revenueCents : 0
+  const isBusyRefreshing =
+    section === 'inventory' ? inventory.loading || inventory.refreshing : loading || refreshing
+  const activeLastUpdated = section === 'inventory' ? inventory.lastUpdated : lastUpdated
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:overflow-hidden">
-      {/* Compact dashboard header bar with period dropdown */}
+      {/* Compact dashboard header bar with Sales / Inventory switcher */}
       <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-stone-200/80 bg-canvas/95 px-3 py-2.5 backdrop-blur-sm sm:px-5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="truncate text-base font-extrabold text-stone-900 sm:text-lg">
-            Sales Overview
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <div
+            role="tablist"
+            aria-label="Admin sections"
+            className="inline-flex rounded-xl border border-stone-300 bg-white p-0.5 shadow-xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'sales'}
+              onClick={() => switchSection('sales')}
+              className={`min-h-9 cursor-pointer rounded-lg px-3 py-1 text-xs font-extrabold transition-colors sm:text-sm ${
+                section === 'sales'
+                  ? 'bg-ink text-white shadow-xs'
+                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+              }`}
+            >
+              Sales
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'inventory'}
+              onClick={() => switchSection('inventory')}
+              className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-extrabold transition-colors sm:text-sm ${
+                section === 'inventory'
+                  ? 'bg-ink text-white shadow-xs'
+                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+              }`}
+            >
+              <span>Inventory</span>
+              {!inventory.missingSchema && inventorySummary.alertCount > 0 && (
+                <span
+                  className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                    inventorySummary.outCount > 0
+                      ? 'bg-red-600 text-white'
+                      : 'bg-amber-400 text-stone-950'
+                  }`}
+                >
+                  {inventorySummary.alertCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <h1 className="hidden truncate text-base font-extrabold text-stone-900 sm:block sm:text-lg">
+            {section === 'inventory' ? 'Inventory Management' : 'Sales Overview'}
           </h1>
+
           <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             <span>Live</span>
-            {lastUpdated && (
+            {activeLastUpdated && (
               <span className="hidden text-emerald-700/80 tabular-nums sm:inline">
-                · {formatManilaTime(lastUpdated)}
+                · {formatManilaTime(activeLastUpdated)}
               </span>
             )}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <label htmlFor="sales-range-select" className="sr-only">
-            Sales period
-          </label>
-          <select
-            id="sales-range-select"
-            value={range}
-            onChange={(e) => setRange(e.target.value)}
-            className="min-h-10 cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-bold text-stone-900 shadow-xs hover:border-stone-400"
-          >
-            {SALES_RANGES.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {section === 'inventory' ? (
+            !inventory.missingSchema && (
+              <>
+                <button
+                  type="button"
+                  disabled={inventory.items.every((item) => item.is_active === false)}
+                  onClick={() =>
+                    setMovementModalState({ open: true, mode: 'stock_in', itemId: '' })
+                  }
+                  className="min-h-10 cursor-pointer rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-brand-500 active:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                >
+                  + Stock In
+                </button>
+                <button
+                  type="button"
+                  disabled={inventory.items.every((item) => item.is_active === false)}
+                  onClick={() =>
+                    setMovementModalState({ open: true, mode: 'waste', itemId: '' })
+                  }
+                  className="min-h-10 cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-stone-800 shadow-xs hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                >
+                  Log Waste
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setItemModalState({ open: true, item: null })}
+                  className="hidden min-h-10 cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-stone-800 shadow-xs hover:bg-stone-50 sm:inline-flex sm:items-center sm:text-sm"
+                >
+                  + Add Item
+                </button>
+              </>
+            )
+          ) : (
+            <>
+              <label htmlFor="sales-range-select" className="sr-only">
+                Sales period
+              </label>
+              <select
+                id="sales-range-select"
+                value={range}
+                onChange={(e) => setRange(e.target.value)}
+                className="min-h-10 cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-bold text-stone-900 shadow-xs hover:border-stone-400"
+              >
+                {SALES_RANGES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
 
           <button
             type="button"
             onClick={handleRefresh}
-            disabled={loading || refreshing}
-            aria-label={loading || refreshing ? 'Refreshing sales' : 'Refresh sales'}
-            title="Refresh sales"
+            disabled={isBusyRefreshing}
+            aria-label={
+              isBusyRefreshing
+                ? `Refreshing ${section}`
+                : `Refresh ${section}`
+            }
+            title={`Refresh ${section}`}
             className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 shadow-xs hover:bg-stone-50 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
           >
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className={`h-4 w-4 shrink-0 ${loading || refreshing ? 'animate-spin' : ''}`}
+              className={`h-4 w-4 shrink-0 ${isBusyRefreshing ? 'animate-spin' : ''}`}
             >
               <path
                 fillRule="evenodd"
@@ -143,14 +273,25 @@ export default function AdminDashboard() {
               />
             </svg>
             <span className="hidden sm:inline">
-              {loading || refreshing ? 'Refreshing…' : 'Refresh'}
+              {isBusyRefreshing ? 'Refreshing…' : 'Refresh'}
             </span>
           </button>
         </div>
       </div>
 
-      {/* Main one-page bento dashboard body */}
-      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 lg:min-h-0 lg:pb-3.5">
+      {section === 'inventory' ? (
+        <InventoryPanel
+          inventory={inventory}
+          summary={inventorySummary}
+          onAddItem={() => setItemModalState({ open: true, item: null })}
+          onEditItem={(item) => setItemModalState({ open: true, item })}
+          onOpenMovement={(mode, itemId = '') =>
+            setMovementModalState({ open: true, mode, itemId })
+          }
+        />
+      ) : (
+        /* Main one-page sales bento dashboard body */
+        <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 lg:min-h-0 lg:pb-3.5">
         {loading && orders.length === 0 ? (
           <div className="flex flex-1 items-center justify-center py-16">
             <p className="text-base font-medium text-stone-600">Loading sales history…</p>
@@ -354,12 +495,30 @@ export default function AdminDashboard() {
             </div>
           </>
         )}
-      </div>
+        </div>
+      )}
 
       <SaleDetailModal
         order={selectedOrder}
         onClose={() => setSelectedOrderId(null)}
         onCancelOrder={handleCancelOrder}
+      />
+
+      <InventoryItemModal
+        open={itemModalState.open}
+        item={itemModalState.item}
+        onClose={() => setItemModalState({ open: false, item: null })}
+        onSave={inventory.saveItem}
+        onSetActive={inventory.setItemActive}
+      />
+
+      <StockMovementModal
+        open={movementModalState.open}
+        initialMode={movementModalState.mode}
+        initialItemId={movementModalState.itemId}
+        items={inventory.items}
+        onClose={() => setMovementModalState({ open: false, mode: 'stock_in', itemId: '' })}
+        onSubmit={inventory.recordMovement}
       />
     </div>
   )
