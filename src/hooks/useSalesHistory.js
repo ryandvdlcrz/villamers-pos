@@ -10,6 +10,35 @@ const ORDER_SELECT =
   'total_amount, amount_tendered, change_amount, payment_reference, notes, created_at, ' +
   'order_items(id, product_name, variant_name, selected_modifier, unit_price, quantity, subtotal)'
 
+async function fetchOrdersPaginated(buildQuery, isStale) {
+  const collected = []
+  let fetchError = null
+
+  try {
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const from = page * PAGE_SIZE
+      const to = from + PAGE_SIZE - 1
+      const { data, error: queryError } = await buildQuery(ORDER_SELECT).range(from, to)
+
+      if (isStale()) return { aborted: true, orders: [], error: null }
+
+      if (queryError) {
+        fetchError = queryError.message || 'Could not load sales history.'
+        break
+      }
+
+      const rows = data ?? []
+      collected.push(...rows)
+      if (rows.length < PAGE_SIZE) break
+    }
+  } catch {
+    if (isStale()) return { aborted: true, orders: [], error: null }
+    fetchError = 'Network error while loading sales history.'
+  }
+
+  return { aborted: false, orders: collected, error: fetchError }
+}
+
 export function useSalesHistory(range) {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
@@ -31,43 +60,23 @@ export function useSalesHistory(range) {
     }
 
     const { queryStartDateKey } = getRangeBounds(range)
-    const collected = []
-    let fetchError = null
-
-    try {
-      for (let page = 0; page < MAX_PAGES; page += 1) {
-        const from = page * PAGE_SIZE
-        const to = from + PAGE_SIZE - 1
-        const { data, error: queryError } = await supabase
+    const result = await fetchOrdersPaginated(
+      (selectCols) =>
+        supabase
           .from('orders')
-          .select(ORDER_SELECT)
+          .select(selectCols)
           .gte('business_date', queryStartDateKey)
-          .order('created_at', { ascending: false })
-          .range(from, to)
+          .order('created_at', { ascending: false }),
+      () => seq !== requestSeqRef.current
+    )
 
-        if (seq !== requestSeqRef.current) return
+    if (result.aborted) return
 
-        if (queryError) {
-          fetchError = queryError.message || 'Could not load sales history.'
-          break
-        }
-
-        const rows = data ?? []
-        collected.push(...rows)
-        if (rows.length < PAGE_SIZE) break
-      }
-    } catch {
-      if (seq !== requestSeqRef.current) return
-      fetchError = 'Network error while loading sales history.'
-    }
-
-    if (seq !== requestSeqRef.current) return
-
-    if (fetchError) {
-      setError(fetchError)
+    if (result.error) {
+      setError(result.error)
     } else {
       setError(null)
-      setOrders(collected)
+      setOrders(result.orders)
       setLastUpdated(new Date())
       hasLoadedRef.current = true
     }
@@ -128,5 +137,85 @@ export function useSalesHistory(range) {
     lastUpdated,
     reload: () => load({ silent: true }),
     cancelOrder,
+  }
+}
+
+export function useDaySalesHistory(dateKey) {
+  const [orders, setOrders] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+
+  const requestSeqRef = useRef(0)
+  const isValidDate = typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++requestSeqRef.current
+
+    if (!isValidDate) {
+      setOrders([])
+      setLoading(false)
+      setError(null)
+      return
+    }
+
+    if (!silent) setLoading(true)
+
+    const result = await fetchOrdersPaginated(
+      (selectCols) =>
+        supabase
+          .from('orders')
+          .select(selectCols)
+          .eq('business_date', dateKey)
+          .order('created_at', { ascending: false }),
+      () => seq !== requestSeqRef.current
+    )
+
+    if (result.aborted) return
+
+    if (result.error) {
+      setError(result.error)
+    } else {
+      setError(null)
+      setOrders(result.orders)
+    }
+
+    setLoading(false)
+  }, [dateKey, isValidDate])
+
+  useEffect(() => {
+    load({ silent: false })
+  }, [load])
+
+  useEffect(() => {
+    if (!isValidDate) return undefined
+    let debounceTimer = null
+
+    const scheduleReload = () => {
+      if (debounceTimer) clearTimeout(debounceTimer)
+      debounceTimer = setTimeout(() => {
+        load({ silent: true })
+      }, 350)
+    }
+
+    const channel = supabase
+      .channel(`admin-sales-day-${dateKey}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders' },
+        scheduleReload
+      )
+      .subscribe()
+
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer)
+      supabase.removeChannel(channel)
+    }
+  }, [dateKey, isValidDate, load])
+
+  return {
+    orders,
+    loading,
+    error,
+    reload: () => load({ silent: true }),
   }
 }

@@ -93,22 +93,29 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
   const [chartMode, setChartMode] = useState('line')
   const [showCompare, setShowCompare] = useState(true)
   const [activeIndex, setActiveIndex] = useState(null)
-  const [containerWidth, setContainerWidth] = useState(640)
+  const [containerSize, setContainerSize] = useState({ width: 640, height: 220 })
 
   const containerRef = useRef(null)
 
   useEffect(() => {
     const el = containerRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const updateWidth = () => {
-      const next = Math.round(el.getBoundingClientRect().width)
-      if (next > 0) setContainerWidth(next)
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect()
+      const nextW = Math.round(rect.width)
+      const nextH = Math.round(rect.height)
+      if (nextW > 0 || nextH > 0) {
+        setContainerSize((prev) => ({
+          width: nextW > 0 ? nextW : prev.width,
+          height: nextH > 0 ? nextH : prev.height,
+        }))
+      }
     }
-    updateWidth()
-    const observer = new ResizeObserver(updateWidth)
+    updateSize()
+    const observer = new ResizeObserver(updateSize)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [summary.orderCount, series.length])
 
   useEffect(() => {
     setActiveIndex(null)
@@ -131,10 +138,11 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
   const overallBadge = formatOverallBadge(summary.salesTrend, comparisonLabel)
   const hasPreviousData = summary.prevTotalSales > 0
 
-  const chartHeight = containerWidth < 520 ? 230 : 280
-  const pad = { top: 18, right: 16, bottom: 32, left: containerWidth < 480 ? 48 : 58 }
+  const containerWidth = Math.max(240, containerSize.width)
+  const chartHeight = Math.max(160, Math.min(340, containerSize.height || 220))
+  const pad = { top: 14, right: 14, bottom: 26, left: containerWidth < 480 ? 46 : 54 }
   const plotW = Math.max(120, containerWidth - pad.left - pad.right)
-  const plotH = Math.max(100, chartHeight - pad.top - pad.bottom)
+  const plotH = Math.max(90, chartHeight - pad.top - pad.bottom)
 
   const maxValue = useMemo(() => {
     let raw = 0
@@ -195,20 +203,17 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
         : 'rgba(68, 64, 60, 0.07)'
 
   return (
-    <section className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="flex h-full min-h-0 flex-col rounded-2xl border border-stone-200/90 bg-white p-3.5 shadow-xs sm:p-4">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-base font-bold text-stone-900 sm:text-lg">Sales Trend</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-bold text-stone-900">Sales Trend</h2>
             <span
               className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums ${overallBadge.style}`}
             >
               {overallBadge.label}
             </span>
           </div>
-          <p className="mt-1 text-xs text-stone-500">
-            Green segments show sales moving up; red segments show sales moving down.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -258,8 +263,8 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
       </div>
 
       {inspectedPoint && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200/80 bg-stone-50/80 px-3.5 py-2.5 text-sm">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="mt-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200/80 bg-stone-50/80 px-3 py-2 text-xs sm:text-sm">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
             <span className="font-bold text-stone-900">{inspectedPoint.fullLabel}</span>
             <span className="font-extrabold text-stone-900 tabular-nums">
               {peso(inspectedPoint.total)}
@@ -280,19 +285,19 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
       )}
 
       {summary.orderCount === 0 && !hasPreviousData ? (
-        <div className="mt-4 flex h-56 flex-col items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/60 px-4 text-center">
+        <div className="mt-3 flex min-h-[180px] flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/60 px-4 text-center">
           <p className="text-sm font-semibold text-stone-700">No recorded sales in this period yet</p>
           <p className="mt-1 max-w-sm text-xs text-stone-500">
-            Orders completed in the Register tab are recorded automatically and charted here in real time.
+            Orders completed by cashiers are recorded automatically and charted here in real time.
           </p>
         </div>
       ) : (
-        <div ref={containerRef} className="mt-3 w-full select-none">
+        <div ref={containerRef} className="relative mt-2 min-h-[210px] w-full flex-1 select-none lg:min-h-[160px]">
           <svg
             width={containerWidth}
             height={chartHeight}
             viewBox={`0 0 ${containerWidth} ${chartHeight}`}
-            className="block overflow-visible"
+            className="absolute inset-0 block overflow-visible"
             role="img"
             aria-label="Sales trend chart showing upward and downward sales movement"
             onMouseLeave={() => setActiveIndex(null)}
@@ -492,7 +497,7 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
         </div>
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-stone-100 pt-3 text-xs text-stone-600">
+      <div className="mt-1.5 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-stone-100 pt-2 text-xs text-stone-600">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
           Sales up

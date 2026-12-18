@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { formatManilaTime, peso } from '../lib/format'
 import { PAYMENT_METHOD_LABEL } from '../lib/order'
 import { buildSalesAnalytics, SALES_RANGES } from '../lib/sales'
-import { useSalesHistory } from '../hooks/useSalesHistory'
+import { useSalesHistory, useDaySalesHistory } from '../hooks/useSalesHistory'
 import SalesTrendChart from './SalesTrendChart'
 import SalesHistoryList from './SalesHistoryList'
 import SaleDetailModal from './SaleDetailModal'
@@ -13,7 +13,7 @@ function TrendPill({ trend, comparisonLabel, isCurrency = false }) {
   if (direction === 'up') {
     const deltaText = isCurrency ? `+${peso(Math.abs(diff))}` : `+${Math.abs(diff)}`
     return (
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-bold tabular-nums">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums sm:text-xs">
         <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">
           ▲ {hasBaseline ? `+${percentChange}%` : 'New'}
         </span>
@@ -26,7 +26,7 @@ function TrendPill({ trend, comparisonLabel, isCurrency = false }) {
   if (direction === 'down') {
     const deltaText = isCurrency ? `-${peso(Math.abs(diff))}` : `-${Math.abs(diff)}`
     return (
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-bold tabular-nums">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums sm:text-xs">
         <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-red-700">
           ▼ {percentChange}%
         </span>
@@ -37,7 +37,7 @@ function TrendPill({ trend, comparisonLabel, isCurrency = false }) {
   }
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-stone-500 tabular-nums">
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-stone-500 tabular-nums sm:text-xs">
       <span className="inline-flex items-center rounded-full border border-stone-200 bg-stone-100 px-2 py-0.5 font-bold text-stone-600">
         — 0%
       </span>
@@ -48,71 +48,87 @@ function TrendPill({ trend, comparisonLabel, isCurrency = false }) {
 
 export default function AdminDashboard() {
   const [range, setRange] = useState('7d')
+  const [historyDate, setHistoryDate] = useState('')
   const [selectedOrderId, setSelectedOrderId] = useState(null)
 
   const { orders, loading, refreshing, error, lastUpdated, reload, cancelOrder } =
     useSalesHistory(range)
+  const dayHistory = useDaySalesHistory(historyDate)
 
   const rangeMeta = SALES_RANGES.find((r) => r.id === range) ?? SALES_RANGES[1]
 
   const analytics = useMemo(() => buildSalesAnalytics(orders, range), [orders, range])
   const { currentAllOrders, summary, series, paymentBreakdown, topItems } = analytics
 
+  const historyOrders = historyDate ? dayHistory.orders : currentAllOrders
+
   const selectedOrder = useMemo(
-    () => currentAllOrders.find((o) => o.id === selectedOrderId) ?? null,
-    [currentAllOrders, selectedOrderId]
+    () =>
+      historyOrders.find((o) => o.id === selectedOrderId) ??
+      currentAllOrders.find((o) => o.id === selectedOrderId) ??
+      null,
+    [historyOrders, currentAllOrders, selectedOrderId]
   )
 
-  const maxTopRevenue = topItems.length > 0 ? topItems[0].revenueCents : 0
+  function handleRefresh() {
+    reload()
+    if (historyDate) dayHistory.reload()
+  }
+
+  async function handleCancelOrder(orderId) {
+    const result = await cancelOrder(orderId)
+    if (!result?.error && historyDate) {
+      await dayHistory.reload()
+    }
+    return result
+  }
+
+  const visibleTopItems = topItems.slice(0, 4)
+  const maxTopRevenue = visibleTopItems.length > 0 ? visibleTopItems[0].revenueCents : 0
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {/* Sticky range & refresh toolbar */}
-      <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 bg-canvas/90 px-3 py-2.5 backdrop-blur-sm sm:px-5 sm:py-3">
-        <div
-          className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 sm:gap-2"
-          role="tablist"
-          aria-label="Sales period"
-        >
-          {SALES_RANGES.map((item) => {
-            const active = range === item.id
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setRange(item.id)}
-                className={`min-h-10 shrink-0 cursor-pointer whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition-colors sm:min-h-11 sm:px-4 sm:text-sm ${
-                  active
-                    ? 'bg-ink text-white shadow-xs'
-                    : 'border border-stone-300/90 bg-white text-stone-700 hover:border-stone-400 hover:bg-stone-50 active:bg-stone-100'
-                }`}
-              >
-                {item.label}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 sm:inline-flex">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:overflow-hidden">
+      {/* Compact dashboard header bar with period dropdown */}
+      <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-stone-200/80 bg-canvas/95 px-3 py-2.5 backdrop-blur-sm sm:px-5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <h1 className="truncate text-base font-extrabold text-stone-900 sm:text-lg">
+            Sales Overview
+          </h1>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             <span>Live</span>
             {lastUpdated && (
-              <span className="text-emerald-700/80 tabular-nums">
+              <span className="hidden text-emerald-700/80 tabular-nums sm:inline">
                 · {formatManilaTime(lastUpdated)}
               </span>
             )}
           </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <label htmlFor="sales-range-select" className="sr-only">
+            Sales period
+          </label>
+          <select
+            id="sales-range-select"
+            value={range}
+            onChange={(e) => setRange(e.target.value)}
+            className="min-h-10 cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-bold text-stone-900 shadow-xs hover:border-stone-400"
+          >
+            {SALES_RANGES.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
 
           <button
             type="button"
-            onClick={reload}
+            onClick={handleRefresh}
             disabled={loading || refreshing}
             aria-label={loading || refreshing ? 'Refreshing sales' : 'Refresh sales'}
             title="Refresh sales"
-            className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-11 sm:text-sm"
+            className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 shadow-xs hover:bg-stone-50 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
           >
             <svg
               aria-hidden="true"
@@ -133,14 +149,14 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Main scrollable content */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-5">
+      {/* Main one-page bento dashboard body */}
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 lg:min-h-0 lg:pb-3.5">
         {loading && orders.length === 0 ? (
-          <div className="flex h-64 items-center justify-center">
+          <div className="flex flex-1 items-center justify-center py-16">
             <p className="text-base font-medium text-stone-600">Loading sales history…</p>
           </div>
         ) : error && orders.length === 0 ? (
-          <div className="flex h-64 flex-col items-center justify-center text-center">
+          <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
             <p role="alert" className="font-medium text-red-700">
               Could not load sales history: {error}
             </p>
@@ -153,23 +169,23 @@ export default function AdminDashboard() {
             </button>
           </div>
         ) : (
-          <div className="mx-auto max-w-7xl space-y-4 sm:space-y-5">
+          <>
             {error && (
               <div
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700"
+                className="shrink-0 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700"
               >
                 Could not refresh sales: {error}
               </div>
             )}
 
-            {/* KPI Cards */}
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
-              <div className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs sm:p-5">
-                <p className="text-xs font-bold uppercase tracking-wider text-stone-500">
+            {/* Row 1: 4 Compact KPI Cards */}
+            <div className="grid shrink-0 grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3">
+              <div className="rounded-2xl border border-stone-200/90 bg-white p-3 shadow-xs sm:p-3.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
                   Total Sales
                 </p>
-                <p className="mt-1.5 text-2xl font-extrabold text-stone-900 tabular-nums sm:text-3xl">
+                <p className="mt-1 text-xl font-extrabold text-stone-900 tabular-nums sm:text-2xl">
                   {peso(summary.totalSales)}
                 </p>
                 <TrendPill
@@ -179,11 +195,11 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <div className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs sm:p-5">
-                <p className="text-xs font-bold uppercase tracking-wider text-stone-500">
+              <div className="rounded-2xl border border-stone-200/90 bg-white p-3 shadow-xs sm:p-3.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
                   Orders
                 </p>
-                <p className="mt-1.5 text-2xl font-extrabold text-stone-900 tabular-nums sm:text-3xl">
+                <p className="mt-1 text-xl font-extrabold text-stone-900 tabular-nums sm:text-2xl">
                   {summary.orderCount.toLocaleString('en-PH')}
                 </p>
                 <TrendPill
@@ -192,16 +208,16 @@ export default function AdminDashboard() {
                 />
                 {summary.cancelledCount > 0 && (
                   <p className="mt-1 text-[11px] font-medium text-stone-500 tabular-nums">
-                    {summary.cancelledCount} cancelled ({peso(summary.cancelledTotal)} excluded)
+                    {summary.cancelledCount} cancelled ({peso(summary.cancelledTotal)})
                   </p>
                 )}
               </div>
 
-              <div className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs sm:p-5">
-                <p className="text-xs font-bold uppercase tracking-wider text-stone-500">
+              <div className="rounded-2xl border border-stone-200/90 bg-white p-3 shadow-xs sm:p-3.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
                   Avg. Order
                 </p>
-                <p className="mt-1.5 text-2xl font-extrabold text-stone-900 tabular-nums sm:text-3xl">
+                <p className="mt-1 text-xl font-extrabold text-stone-900 tabular-nums sm:text-2xl">
                   {peso(summary.avgOrder)}
                 </p>
                 <TrendPill
@@ -211,124 +227,139 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <div className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs sm:p-5">
-                <p className="text-xs font-bold uppercase tracking-wider text-stone-500">
+              <div className="rounded-2xl border border-stone-200/90 bg-white p-3 shadow-xs sm:p-3.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
                   Items Sold
                 </p>
-                <p className="mt-1.5 text-2xl font-extrabold text-stone-900 tabular-nums sm:text-3xl">
+                <p className="mt-1 text-xl font-extrabold text-stone-900 tabular-nums sm:text-2xl">
                   {summary.itemsSold.toLocaleString('en-PH')}
                 </p>
-                <p className="mt-2 text-xs font-medium text-stone-500 tabular-nums">
+                <p className="mt-1.5 text-[11px] font-medium text-stone-500 tabular-nums sm:text-xs">
                   {summary.takeOutCount} Take Out · {summary.dineInCount} Dine In
                 </p>
               </div>
             </div>
 
-            {/* Sales Trend Graph */}
-            <SalesTrendChart
-              series={series}
-              summary={summary}
-              range={range}
-              comparisonLabel={rangeMeta.comparisonLabel}
-            />
-
-            {/* Payment Breakdown & Top Items */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 sm:gap-5">
-              <section className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs sm:p-5">
-                <h2 className="text-base font-bold text-stone-900 sm:text-lg">
-                  Payment Methods
-                </h2>
-                <p className="mt-0.5 text-xs text-stone-500">
-                  Share of active sales for {rangeMeta.label.toLowerCase()}
-                </p>
-
-                <div className="mt-4 space-y-3.5">
-                  {paymentBreakdown.map((row) => (
-                    <div key={row.method}>
-                      <div className="flex items-baseline justify-between gap-2 text-sm">
-                        <span className="font-semibold text-stone-900">
-                          {PAYMENT_METHOD_LABEL[row.method] ?? row.method}
-                          <span className="ml-2 text-xs font-medium text-stone-500 tabular-nums">
-                            {row.orderCount} {row.orderCount === 1 ? 'order' : 'orders'}
-                          </span>
-                        </span>
-                        <span className="font-bold text-stone-900 tabular-nums">
-                          {peso(row.total)}{' '}
-                          <span className="text-xs font-medium text-stone-500">
-                            ({row.sharePercent}%)
-                          </span>
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-stone-100">
-                        <div
-                          className="h-full rounded-full bg-brand-600 transition-all duration-300"
-                          style={{ width: `${Math.min(100, row.sharePercent)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+            {/* Row 2: 12-Column Bento Main Area */}
+            <div className="grid grid-cols-1 gap-3 sm:gap-3.5 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
+              {/* Left 7 columns: Trend Graph + Payment/Top Items */}
+              <div className="flex flex-col gap-3 sm:gap-3.5 lg:col-span-7 lg:min-h-0">
+                <div className="lg:min-h-0 lg:flex-1">
+                  <SalesTrendChart
+                    series={series}
+                    summary={summary}
+                    range={range}
+                    comparisonLabel={rangeMeta.comparisonLabel}
+                  />
                 </div>
-              </section>
 
-              <section className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-xs sm:p-5">
-                <h2 className="text-base font-bold text-stone-900 sm:text-lg">
-                  Top Selling Items
-                </h2>
-                <p className="mt-0.5 text-xs text-stone-500">
-                  Ranked by revenue in {rangeMeta.label.toLowerCase()}
-                </p>
+                <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
+                  <section className="rounded-2xl border border-stone-200/90 bg-white p-3.5 shadow-xs">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h2 className="text-sm font-bold text-stone-900 sm:text-base">
+                        Payment Methods
+                      </h2>
+                      <span className="text-[11px] text-stone-500">{rangeMeta.label}</span>
+                    </div>
 
-                {topItems.length === 0 ? (
-                  <div className="mt-6 flex h-28 items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/60 text-xs font-medium text-stone-500">
-                    No item sales recorded yet
-                  </div>
-                ) : (
-                  <div className="mt-4 space-y-3">
-                    {topItems.map((item, idx) => {
-                      const widthPct =
-                        maxTopRevenue > 0 ? Math.round((item.revenueCents / maxTopRevenue) * 100) : 0
-                      return (
-                        <div key={item.name}>
-                          <div className="flex items-baseline justify-between gap-2 text-sm">
-                            <span className="min-w-0 truncate font-semibold text-stone-900">
-                              <span className="mr-1.5 text-xs font-bold text-stone-400 tabular-nums">
-                                #{idx + 1}
+                    <div className="mt-2.5 space-y-2.5">
+                      {paymentBreakdown.map((row) => (
+                        <div key={row.method}>
+                          <div className="flex items-baseline justify-between gap-2 text-xs">
+                            <span className="font-semibold text-stone-900">
+                              {PAYMENT_METHOD_LABEL[row.method] ?? row.method}
+                              <span className="ml-1.5 font-medium text-stone-500 tabular-nums">
+                                ({row.orderCount})
                               </span>
-                              {item.name}
                             </span>
-                            <span className="shrink-0 font-bold text-stone-900 tabular-nums">
-                              {item.quantity}× · {peso(item.revenue)}
+                            <span className="font-bold text-stone-900 tabular-nums">
+                              {peso(row.total)}{' '}
+                              <span className="font-medium text-stone-500">
+                                · {row.sharePercent}%
+                              </span>
                             </span>
                           </div>
-                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-stone-100">
+                          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-stone-100">
                             <div
-                              className="h-full rounded-full bg-ink transition-all duration-300"
-                              style={{ width: `${Math.max(4, widthPct)}%` }}
+                              className="h-full rounded-full bg-brand-600 transition-all duration-300"
+                              style={{ width: `${Math.min(100, row.sharePercent)}%` }}
                             />
                           </div>
                         </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </section>
-            </div>
+                      ))}
+                    </div>
+                  </section>
 
-            {/* Full Sales History Table */}
-            <SalesHistoryList
-              orders={currentAllOrders}
-              range={range}
-              rangeLabel={rangeMeta.label}
-              onSelectOrder={(order) => setSelectedOrderId(order.id)}
-            />
-          </div>
+                  <section className="rounded-2xl border border-stone-200/90 bg-white p-3.5 shadow-xs">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h2 className="text-sm font-bold text-stone-900 sm:text-base">
+                        Top Selling Items
+                      </h2>
+                      <span className="text-[11px] text-stone-500">By revenue</span>
+                    </div>
+
+                    {visibleTopItems.length === 0 ? (
+                      <div className="mt-3 flex h-24 items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/60 text-xs font-medium text-stone-500">
+                        No item sales recorded yet
+                      </div>
+                    ) : (
+                      <div className="mt-2.5 space-y-2">
+                        {visibleTopItems.map((item, idx) => {
+                          const widthPct =
+                            maxTopRevenue > 0
+                              ? Math.round((item.revenueCents / maxTopRevenue) * 100)
+                              : 0
+                          return (
+                            <div key={item.name}>
+                              <div className="flex items-baseline justify-between gap-2 text-xs">
+                                <span className="min-w-0 truncate font-semibold text-stone-900">
+                                  <span className="mr-1 font-bold text-stone-400 tabular-nums">
+                                    #{idx + 1}
+                                  </span>
+                                  {item.name}
+                                </span>
+                                <span className="shrink-0 font-bold text-stone-900 tabular-nums">
+                                  {item.quantity}× · {peso(item.revenue)}
+                                </span>
+                              </div>
+                              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
+                                <div
+                                  className="h-full rounded-full bg-ink transition-all duration-300"
+                                  style={{ width: `${Math.max(4, widthPct)}%` }}
+                                />
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </section>
+                </div>
+              </div>
+
+              {/* Right 5 columns: Scrollable Sales History */}
+              <div className="lg:col-span-5 lg:min-h-0">
+                <SalesHistoryList
+                  orders={historyOrders}
+                  range={range}
+                  rangeLabel={rangeMeta.label}
+                  selectedDate={historyDate}
+                  onSelectDate={setHistoryDate}
+                  loading={historyDate ? dayHistory.loading : false}
+                  error={historyDate ? dayHistory.error : null}
+                  onRetry={dayHistory.reload}
+                  onSelectOrder={(order) => setSelectedOrderId(order.id)}
+                />
+              </div>
+            </div>
+          </>
         )}
       </div>
 
       <SaleDetailModal
         order={selectedOrder}
         onClose={() => setSelectedOrderId(null)}
-        onCancelOrder={cancelOrder}
+        onCancelOrder={handleCancelOrder}
       />
     </div>
   )

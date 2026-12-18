@@ -3,9 +3,9 @@ import { fromCentavos, ORDER_TYPE_LABEL, PAYMENT_METHOD_LABEL, toCentavos } from
 
 export const SALES_RANGES = [
   { id: 'today', label: 'Today', shortLabel: 'Today', comparisonLabel: 'vs yesterday' },
-  { id: '7d', label: '7 Days', shortLabel: '7D', comparisonLabel: 'vs prev 7 days' },
-  { id: '30d', label: '30 Days', shortLabel: '30D', comparisonLabel: 'vs prev 30 days' },
-  { id: '12m', label: '12 Months', shortLabel: '12M', comparisonLabel: 'vs prev 12 months' },
+  { id: '7d', label: 'Last 7 Days', shortLabel: '7D', comparisonLabel: 'vs prev 7 days' },
+  { id: '30d', label: 'Last 30 Days', shortLabel: '30D', comparisonLabel: 'vs prev 30 days' },
+  { id: '12m', label: 'Last 12 Months', shortLabel: '12M', comparisonLabel: 'vs prev 12 months' },
 ]
 
 export const ORDER_STATUS_LABEL = {
@@ -465,8 +465,12 @@ export function filterSalesHistory(orders, filters = {}) {
   const paymentMethod = filters.paymentMethod ?? 'all'
   const orderType = filters.orderType ?? 'all'
   const status = filters.status ?? 'all'
+  const date = typeof filters.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(filters.date)
+    ? filters.date
+    : ''
 
   return (orders ?? []).filter((order) => {
+    if (date && getOrderBusinessDate(order) !== date) return false
     if (paymentMethod !== 'all' && order.payment_method !== paymentMethod) return false
     if (orderType !== 'all' && order.order_type !== orderType) return false
     if (status === 'active' && order.status === 'cancelled') return false
