@@ -1,7 +1,7 @@
 export const MENU_CATEGORIES = [
   {
     id: 'pizza',
-    label: '11-inch Pizzas',
+    label: 'Pizzas',
     shortLabel: 'Pizza',
     badge: 'border-amber-200 bg-amber-50 text-amber-800',
   },

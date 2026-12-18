@@ -1,5 +1,5 @@
 export const CATEGORY_LABEL = {
-  pizza: '11-inch Pizzas',
+  pizza: 'Pizzas',
   sides: 'Sides',
 }
 

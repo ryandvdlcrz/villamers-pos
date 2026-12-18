@@ -65,11 +65,19 @@ export default function MenuGrid({
     )
   }
 
-  const categories = [...new Set(products.map((p) => p.category))]
-  const activeCategory =
-    selectedCategory === 'all' || categories.includes(selectedCategory) ? selectedCategory : 'all'
-  const visibleProducts =
-    activeCategory === 'all' ? products : products.filter((p) => p.category === activeCategory)
+  const CATEGORY_ORDER = ['pizza', 'sides']
+  const categories = [...new Set(products.map((p) => p.category))].sort((a, b) => {
+    const ia = CATEGORY_ORDER.indexOf(a)
+    const ib = CATEGORY_ORDER.indexOf(b)
+    if (ia === -1 && ib === -1) return String(a).localeCompare(String(b))
+    if (ia === -1) return 1
+    if (ib === -1) return -1
+    return ia - ib
+  })
+  const activeCategory = categories.includes(selectedCategory)
+    ? selectedCategory
+    : (categories[0] ?? 'pizza')
+  const visibleProducts = products.filter((p) => p.category === activeCategory)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -79,19 +87,6 @@ export default function MenuGrid({
           role="tablist"
           aria-label="Menu categories"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeCategory === 'all'}
-            onClick={() => onSelectCategory('all')}
-            className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-              activeCategory === 'all'
-                ? 'bg-ink text-white shadow-xs'
-                : 'border border-stone-300/90 bg-white text-stone-700 hover:border-stone-400 hover:bg-stone-50 active:bg-stone-100'
-            }`}
-          >
-            All ({products.length})
-          </button>
           {categories.map((cat) => {
             const count = products.filter((p) => p.category === cat).length
             const selected = activeCategory === cat

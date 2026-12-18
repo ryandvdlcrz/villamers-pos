@@ -41,7 +41,7 @@ export default function PosRegister() {
     productQuantities,
   } = useCart()
 
-  const [selectedCategory, setSelectedCategory] = useState('all')
+  const [selectedCategory, setSelectedCategory] = useState('pizza')
   const [optionProductId, setOptionProductId] = useState(null)
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
