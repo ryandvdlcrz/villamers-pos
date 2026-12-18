@@ -216,7 +216,6 @@ export default function SalesHistoryList({
               <option value="all">All Payments</option>
               <option value="cash">Cash</option>
               <option value="gcash">GCash</option>
-              <option value="card">Card</option>
             </select>
           </div>
 

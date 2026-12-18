@@ -245,7 +245,7 @@ BEGIN
         RAISE EXCEPTION 'Invalid order type';
     END IF;
 
-    IF p_payment_method NOT IN ('cash', 'gcash', 'card') THEN
+    IF p_payment_method NOT IN ('cash', 'gcash') THEN
         RAISE EXCEPTION 'Invalid payment method';
     END IF;
 

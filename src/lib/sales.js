@@ -299,7 +299,6 @@ export function buildSalesAnalytics(orders, range, now = new Date()) {
   const paymentMap = {
     cash: { method: 'cash', totalCents: 0, orderCount: 0 },
     gcash: { method: 'gcash', totalCents: 0, orderCount: 0 },
-    card: { method: 'card', totalCents: 0, orderCount: 0 },
   }
   const itemMap = new Map()
 
@@ -317,9 +316,10 @@ export function buildSalesAnalytics(orders, range, now = new Date()) {
     if (order.order_type === 'dine_in') dineInCount += 1
     else takeOutCount += 1
 
-    const method = paymentMap[order.payment_method] ? order.payment_method : 'cash'
-    paymentMap[method].totalCents += orderCents
-    paymentMap[method].orderCount += 1
+    if (paymentMap[order.payment_method]) {
+      paymentMap[order.payment_method].totalCents += orderCents
+      paymentMap[order.payment_method].orderCount += 1
+    }
 
     const bKey = getBucketKeyForOrder(order, bounds.bucketType)
     const bucket = currentBuckets.get(bKey) ?? { totalCents: 0, orderCount: 0 }
@@ -430,7 +430,7 @@ export function buildSalesAnalytics(orders, range, now = new Date()) {
     avgOrderTrend: computeTrend(avgOrderCents, prevAvgOrderCents),
   }
 
-  const paymentBreakdown = ['cash', 'gcash', 'card'].map((method) => {
+  const paymentBreakdown = ['cash', 'gcash'].map((method) => {
     const row = paymentMap[method]
     return {
       method,

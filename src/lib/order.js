@@ -11,7 +11,6 @@ export const ORDER_TYPE_LABEL = {
 export const PAYMENT_METHOD_LABEL = {
   cash: 'Cash',
   gcash: 'GCash',
-  card: 'Card',
 }
 
 export const MAX_ITEM_QUANTITY = 99

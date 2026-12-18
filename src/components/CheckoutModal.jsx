@@ -8,7 +8,7 @@ import {
   toCentavos,
 } from '../lib/order'
 
-const PAYMENT_METHODS = ['cash', 'gcash', 'card']
+const PAYMENT_METHODS = ['cash', 'gcash']
 
 export default function CheckoutModal({
   items,
@@ -158,7 +158,7 @@ export default function CheckoutModal({
                 <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-stone-700">
                   Payment Method
                 </h3>
-                <div className="grid grid-cols-3 gap-2" role="group" aria-label="Payment method">
+                <div className="grid grid-cols-2 gap-2" role="group" aria-label="Payment method">
                   {PAYMENT_METHODS.map((method) => {
                     const selected = paymentMethod === method
                     return (
@@ -279,11 +279,7 @@ export default function CheckoutModal({
                     disabled={submitting}
                     value={paymentReference}
                     onChange={(e) => setPaymentReference(e.target.value)}
-                    placeholder={
-                      paymentMethod === 'gcash'
-                        ? 'GCash reference # (optional)'
-                        : 'Approval / last 4 digits (optional)'
-                    }
+                    placeholder="GCash reference # (optional)"
                     className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-base text-stone-900 placeholder:text-stone-400"
                   />
                 </section>
