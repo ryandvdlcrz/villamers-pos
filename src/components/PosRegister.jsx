@@ -166,23 +166,23 @@ export default function PosRegister() {
         />
       </section>
 
-      <div className="hidden min-h-0 w-[300px] shrink-0 border-l border-stone-200 docked:flex docked:flex-col lg:w-[340px] xl:w-[380px] 2xl:w-[400px]">
+      <div className="hidden min-h-0 w-[300px] shrink-0 border-l border-stone-200/90 shadow-xs docked:flex docked:flex-col lg:w-[340px] xl:w-[380px] 2xl:w-[400px]">
         {renderCartPanel({ isDrawer: false })}
       </div>
 
       {/* Mobile & small-tablet sticky bottom order bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] shadow-lg backdrop-blur-sm sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] docked:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-white/95 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] shadow-lg backdrop-blur-sm sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] docked:hidden">
         <button
           type="button"
           onClick={() => setMobileCartOpen(true)}
-          className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-amber-500 px-3.5 py-2.5 font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600 sm:px-4 sm:py-3"
+          className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-brand-600 px-3.5 py-2.5 font-bold text-white shadow-xs hover:bg-brand-500 active:bg-brand-700 sm:px-4 sm:py-3"
         >
           <span className="flex min-w-0 items-center gap-2">
-            <span className="inline-flex min-w-7 shrink-0 items-center justify-center rounded-full bg-stone-900 px-2 py-0.5 text-xs font-bold text-amber-400 tabular-nums">
+            <span className="inline-flex min-w-7 shrink-0 items-center justify-center rounded-full bg-white px-2 py-0.5 text-xs font-bold text-brand-700 tabular-nums">
               {itemCount}
             </span>
             <span className="truncate text-sm font-bold sm:text-base">View Order</span>
-            <span className="hidden min-[360px]:inline-flex shrink-0 rounded-md bg-stone-900/10 px-2 py-0.5 text-xs font-semibold text-stone-900">
+            <span className="hidden min-[360px]:inline-flex shrink-0 rounded-md bg-white/15 px-2 py-0.5 text-xs font-semibold text-white">
               {ORDER_TYPE_LABEL[orderType]}
             </span>
           </span>

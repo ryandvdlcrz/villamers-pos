@@ -28,10 +28,10 @@ export default function ProductImage({
   return (
     <div
       aria-hidden="true"
-      className={`flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-100/80 to-stone-200/80 text-stone-500 ${fallbackClassName}`}
+      className={`flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-50 to-stone-200/80 text-brand-800/70 ${fallbackClassName}`}
     >
       {initial ? (
-        <span className="text-lg font-bold tracking-wide text-stone-600/80">
+        <span className="text-lg font-bold tracking-wide text-brand-800/75">
           {initial}
         </span>
       ) : (

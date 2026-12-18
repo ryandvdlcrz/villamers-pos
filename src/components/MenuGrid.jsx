@@ -38,7 +38,7 @@ export default function MenuGrid({
         <button
           type="button"
           onClick={reload}
-          className="mt-4 min-h-11 rounded-xl bg-amber-500 px-5 py-2.5 font-bold text-stone-900 active:bg-amber-600"
+          className="mt-4 min-h-11 cursor-pointer rounded-xl bg-brand-600 px-5 py-2.5 font-bold text-white hover:bg-brand-500 active:bg-brand-700"
         >
           Try again
         </button>
@@ -69,7 +69,7 @@ export default function MenuGrid({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="@container sticky top-0 z-10 flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 bg-stone-50/95 px-3 py-2.5 backdrop-blur-sm sm:px-4 sm:py-3">
+      <div className="@container sticky top-0 z-10 flex shrink-0 items-center justify-between gap-2 border-b border-stone-200/80 bg-canvas/90 px-3 py-2.5 backdrop-blur-sm sm:px-4 sm:py-3">
         <div
           className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto no-scrollbar py-0.5"
           role="tablist"
@@ -82,8 +82,8 @@ export default function MenuGrid({
             onClick={() => onSelectCategory('all')}
             className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
               activeCategory === 'all'
-                ? 'bg-stone-900 text-stone-50'
-                : 'border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 active:bg-stone-100'
+                ? 'bg-ink text-white shadow-xs'
+                : 'border border-stone-300/90 bg-white text-stone-700 hover:border-stone-400 hover:bg-stone-50 active:bg-stone-100'
             }`}
           >
             All ({products.length})
@@ -100,8 +100,8 @@ export default function MenuGrid({
                 onClick={() => onSelectCategory(cat)}
                 className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
                   selected
-                    ? 'bg-stone-900 text-stone-50'
-                    : 'border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 active:bg-stone-100'
+                    ? 'bg-ink text-white shadow-xs'
+                    : 'border border-stone-300/90 bg-white text-stone-700 hover:border-stone-400 hover:bg-stone-50 active:bg-stone-100'
                 }`}
               >
                 {CATEGORY_LABEL[cat] ?? cat} ({count})
@@ -159,8 +159,8 @@ export default function MenuGrid({
                 className={`group relative flex flex-col overflow-hidden rounded-2xl border p-0 text-left transition ${
                   available
                     ? qtyInCart > 0
-                      ? 'cursor-pointer border-amber-400/90 bg-amber-50/25 shadow-xs hover:border-amber-500 hover:shadow-sm active:scale-[0.98] active:bg-amber-50/50'
-                      : 'cursor-pointer border-stone-200 bg-white shadow-xs hover:border-stone-300 hover:shadow-sm active:scale-[0.98] active:border-amber-500 active:bg-amber-50/40'
+                      ? 'cursor-pointer border-brand-600/80 bg-white ring-2 ring-brand-600/20 shadow-xs hover:border-brand-600 hover:shadow-sm active:scale-[0.98]'
+                      : 'cursor-pointer border-stone-200/90 bg-white shadow-xs hover:border-stone-300 hover:shadow-sm active:scale-[0.98] active:border-brand-600'
                     : 'cursor-not-allowed border-stone-200 bg-stone-100/80 opacity-60'
                 }`}
               >
@@ -176,7 +176,7 @@ export default function MenuGrid({
                       {qtyInCart > 0 && (
                         <span
                           aria-label={`${qtyInCart} in order`}
-                          className="inline-flex min-w-7 shrink-0 items-center justify-center rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-stone-900 tabular-nums shadow-sm ring-2 ring-white"
+                          className="inline-flex min-w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white tabular-nums shadow-sm ring-2 ring-white"
                         >
                           {qtyInCart}
                         </span>

@@ -15,18 +15,23 @@ export default function OrderConfirmationModal({ order, onDone }) {
       aria-labelledby="order-confirmed-title"
     >
       <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[90dvh] sm:max-w-md sm:rounded-2xl">
-        <div className="bg-stone-900 px-5 py-5 text-center text-stone-50 sm:px-6 sm:py-6">
-          <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
+        <div className="border-b-2 border-brand-600 bg-ink px-5 py-5 text-center text-white sm:px-6 sm:py-6">
+          <img
+            src="/brand/villamers-mark.png"
+            alt=""
+            className="mx-auto mb-2 h-8 w-8"
+          />
+          <p className="text-xs font-bold uppercase tracking-widest text-brand-200">
             Order Placed
           </p>
           <h2 id="order-confirmed-title" className="mt-1 text-3xl font-extrabold tabular-nums sm:text-4xl">
             Ticket #{order.ticketNumber}
           </h2>
           <div className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold">
-            <span className="rounded-full bg-stone-800 px-3 py-1 text-stone-200">
+            <span className="rounded-full bg-white/10 px-3 py-1 text-stone-200">
               {ORDER_TYPE_LABEL[order.orderType]}
             </span>
-            <span className="rounded-full bg-stone-800 px-3 py-1 text-stone-200">
+            <span className="rounded-full bg-white/10 px-3 py-1 text-stone-200">
               {PAYMENT_METHOD_LABEL[order.paymentMethod]}
             </span>
           </div>
@@ -88,12 +93,12 @@ export default function OrderConfirmationModal({ order, onDone }) {
           </div>
         </div>
 
-        <div className="border-t border-stone-200 bg-stone-50 px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+        <div className="border-t border-stone-200 bg-canvas/80 px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           <button
             type="button"
             autoFocus
             onClick={onDone}
-            className="min-h-12 w-full cursor-pointer rounded-xl bg-amber-500 px-4 py-3 text-lg font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600"
+            className="min-h-12 w-full cursor-pointer rounded-xl bg-brand-600 px-4 py-3 text-lg font-bold text-white hover:bg-brand-500 active:bg-brand-700"
           >
             New Order
           </button>

@@ -4,6 +4,16 @@
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-brand-50: #fef2f2;
+  --color-brand-100: #fde3e3;
+  --color-brand-200: #fbcbcb;
+  --color-brand-500: #dc2626;
+  --color-brand-600: #cc1d1d;
+  --color-brand-700: #a91616;
+  --color-brand-800: #8c1414;
+  --color-brand-950: #450a0a;
+  --color-canvas: #f8f4ee;
+  --color-ink: #161311;
 }
 
 @utility no-scrollbar {
@@ -14,12 +24,29 @@
   }
 }
 
+@utility bg-brand-auth {
+  background-color: #161211;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(204, 29, 29, 0.28), transparent 58%),
+    radial-gradient(circle at 100% 100%, rgba(169, 22, 22, 0.16), transparent 50%),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+@utility bg-brand-surface {
+  background-color: #f8f4ee;
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(204, 29, 29, 0.055), transparent 45%),
+    radial-gradient(rgba(22, 19, 17, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
+}
+
 html, body, #root { height: 100%; }
 body {
-  background: #fafaf9;
-  color: #1c1917;
+  background: #f8f4ee;
+  color: #161311;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
 }
 button { touch-action: manipulation; }
-:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+:focus-visible { outline: 3px solid #cc1d1d; outline-offset: 2px; }

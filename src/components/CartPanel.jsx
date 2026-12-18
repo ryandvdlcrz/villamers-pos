@@ -45,7 +45,7 @@ export default function CartPanel({
             <button
               type="button"
               onClick={onClear}
-              className="min-h-11 cursor-pointer rounded-xl px-3 text-sm font-semibold text-red-700 hover:bg-red-50 active:bg-red-50"
+              className="min-h-11 cursor-pointer rounded-xl px-3 text-sm font-semibold text-stone-600 hover:bg-brand-50 hover:text-brand-700 active:bg-brand-100"
             >
               Clear
             </button>
@@ -74,7 +74,7 @@ export default function CartPanel({
                 onClick={() => onOrderTypeChange(type)}
                 className={`min-h-11 cursor-pointer rounded-lg text-sm font-bold transition ${
                   active
-                    ? 'bg-stone-900 text-stone-50 shadow-xs'
+                    ? 'bg-ink text-white shadow-xs'
                     : 'text-stone-700 hover:bg-stone-200/70 active:bg-stone-200'
                 }`}
               >
@@ -166,7 +166,7 @@ export default function CartPanel({
       </div>
 
       <div
-        className={`shrink-0 border-t border-stone-200 bg-stone-50 px-3.5 pt-3 lg:px-4 lg:pt-3.5 ${
+        className={`shrink-0 border-t border-stone-200 bg-canvas/80 px-3.5 pt-3 lg:px-4 lg:pt-3.5 ${
           isDrawer ? 'pb-[calc(0.875rem+env(safe-area-inset-bottom))]' : 'pb-3.5 lg:pb-4'
         }`}
       >
@@ -192,7 +192,7 @@ export default function CartPanel({
           type="button"
           disabled={items.length === 0}
           onClick={onCheckout}
-          className="mt-3 min-h-12 w-full cursor-pointer rounded-xl bg-amber-500 px-4 py-3 text-lg font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-3 min-h-12 w-full cursor-pointer rounded-xl bg-brand-600 px-4 py-3 text-lg font-bold text-white hover:bg-brand-500 active:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Charge {peso(total)}
         </button>

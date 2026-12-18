@@ -120,7 +120,7 @@ export default function CheckoutModal({
         <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           <div className="grid grid-cols-1 gap-5 md:grid-cols-12 md:gap-6">
             <div className="space-y-4 md:col-span-5">
-              <div className="flex items-baseline justify-between rounded-2xl bg-stone-900 px-4 py-3.5 text-stone-50 sm:px-5 sm:py-4">
+              <div className="flex items-baseline justify-between rounded-2xl bg-ink px-4 py-3.5 text-white sm:px-5 sm:py-4">
                 <span className="text-sm font-semibold uppercase tracking-wide text-stone-300">
                   Total Due
                 </span>
@@ -170,7 +170,7 @@ export default function CheckoutModal({
                         onClick={() => setPaymentMethod(method)}
                         className={`min-h-12 cursor-pointer rounded-xl border text-sm font-bold transition sm:text-base ${
                           selected
-                            ? 'border-stone-900 bg-stone-900 text-stone-50'
+                            ? 'border-ink bg-ink text-white'
                             : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-50 active:bg-stone-100'
                         }`}
                       >
@@ -298,11 +298,11 @@ export default function CheckoutModal({
           </div>
         </div>
 
-        <div className="border-t border-stone-200 bg-stone-50 px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+        <div className="border-t border-stone-200 bg-canvas/80 px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           <button
             type="submit"
             disabled={!canSubmit}
-            className="min-h-12 w-full cursor-pointer rounded-xl bg-amber-500 px-4 py-3 text-lg font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-12 w-full cursor-pointer rounded-xl bg-brand-600 px-4 py-3 text-lg font-bold text-white hover:bg-brand-500 active:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? 'Placing order…' : 'Confirm & Place Order'}
           </button>

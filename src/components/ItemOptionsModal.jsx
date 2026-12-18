@@ -97,7 +97,7 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
                 <h3 className="text-sm font-bold uppercase tracking-wide text-stone-700">
                   Size / Option
                 </h3>
-                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                <span className="rounded-md bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-800">
                   Required
                 </span>
               </div>
@@ -112,7 +112,7 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
                       onClick={() => setSelectedVariantId(variant.id)}
                       className={`flex min-h-14 cursor-pointer flex-col items-start justify-center rounded-xl border px-3.5 py-2.5 text-left transition ${
                         selected
-                          ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-500'
+                          ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-600'
                           : 'border-stone-300 bg-white hover:bg-stone-50 active:bg-stone-100'
                       }`}
                     >
@@ -135,7 +135,7 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
                 <h3 className="text-sm font-bold uppercase tracking-wide text-stone-700">
                   Flavor
                 </h3>
-                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                <span className="rounded-md bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-800">
                   Required
                 </span>
               </div>
@@ -150,7 +150,7 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
                       onClick={() => setSelectedModifierId(modifier.id)}
                       className={`min-h-11 cursor-pointer rounded-xl border px-4 py-2 text-sm font-semibold transition ${
                         selected
-                          ? 'border-amber-500 bg-amber-50 text-stone-900 ring-2 ring-amber-500'
+                          ? 'border-brand-600 bg-brand-50 text-stone-900 ring-2 ring-brand-600'
                           : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-50 active:bg-stone-100'
                       }`}
                     >
@@ -192,11 +192,11 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
           </section>
         </div>
 
-        <div className="border-t border-stone-200 bg-stone-50 px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+        <div className="border-t border-stone-200 bg-canvas/80 px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           <button
             type="submit"
             disabled={!canSubmit}
-            className="min-h-12 w-full cursor-pointer rounded-xl bg-amber-500 px-4 py-3 text-base font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-600"
+            className="min-h-12 w-full cursor-pointer rounded-xl bg-brand-600 px-4 py-3 text-base font-bold text-white hover:bg-brand-500 active:bg-brand-700 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-600"
           >
             {buttonLabel}
           </button>

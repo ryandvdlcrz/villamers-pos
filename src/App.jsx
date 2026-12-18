@@ -1,68 +1,216 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { isConfigured, supabase } from './lib/supabase'
+import {
+  getPortalFromLocation,
+  isMissingRoleColumnError,
+  resolvePortalAccess,
+} from './lib/portal'
 import { useSession } from './hooks/useSession'
-import { useOwnerAccess } from './hooks/useOwnerAccess'
+import { useStaffAccess } from './hooks/useStaffAccess'
 import Login from './components/Login'
 import Notice from './components/Notice'
 import PosRegister from './components/PosRegister'
 
+const AdminDashboard = lazy(() => import('./components/AdminDashboard'))
+
 const signOut = () => supabase.auth.signOut()
 
-function SignOutButton() {
+function SignOutButton({ label = 'Sign out', variant = 'primary' }) {
+  const cls =
+    variant === 'secondary'
+      ? 'min-h-11 cursor-pointer rounded-lg border border-stone-300 bg-white px-4 py-2 font-semibold text-stone-800 hover:bg-stone-50 active:bg-stone-100'
+      : 'min-h-11 cursor-pointer rounded-lg bg-brand-600 px-4 py-2 font-bold text-white hover:bg-brand-500 active:bg-brand-700'
   return (
-    <button
-      onClick={signOut}
-      className="mt-5 min-h-11 cursor-pointer rounded-lg bg-amber-500 px-4 py-2 font-bold text-stone-900 hover:bg-amber-400 active:bg-amber-600"
-    >
-      Sign out
+    <button type="button" onClick={signOut} className={cls}>
+      {label}
     </button>
   )
 }
 
-function Register({ session }) {
-  const access = useOwnerAccess(session.user.id)
+function PortalHeader({ badgeLabel, isAdmin = false }) {
+  return (
+    <header className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-brand-600 bg-ink pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-white shadow-sm sm:gap-3 sm:pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pb-3 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <img
+          src="/brand/villamers-mark.png"
+          alt=""
+          className="h-8 w-8 shrink-0 drop-shadow-xs sm:h-10 sm:w-10"
+        />
+        <div className="min-w-0">
+          <span className="block truncate text-xs font-extrabold tracking-[0.14em] text-white uppercase sm:text-base sm:tracking-[0.16em]">
+            Villamer's
+          </span>
+          <span className="hidden truncate text-[11px] italic text-stone-300 sm:block">
+            Everyone deserves the best!
+          </span>
+        </div>
+      </div>
 
-  if (access === 'checking') return <Notice title="Checking access…" />
-  if (access === 'error') {
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <span
+          className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider sm:px-3 sm:text-xs ${
+            isAdmin
+              ? 'border border-brand-500/40 bg-brand-600/20 text-brand-100'
+              : 'border border-white/15 bg-white/10 text-stone-200'
+          }`}
+        >
+          {badgeLabel}
+        </span>
+
+        <button
+          type="button"
+          onClick={signOut}
+          className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-white/20 bg-white/5 px-3 py-2 text-xs font-medium text-stone-100 hover:bg-white/15 active:bg-white/20 sm:px-4 sm:text-sm"
+        >
+          Sign out
+        </button>
+      </div>
+    </header>
+  )
+}
+
+function AuthenticatedApp({ session, portal, onNavigate }) {
+  const access = useStaffAccess(session.user.id)
+  const view = resolvePortalAccess(portal, access)
+
+  if (view === 'checking') {
+    return <Notice title="Checking access…" />
+  }
+
+  if (view === 'error') {
+    if (isMissingRoleColumnError(access.errorMessage)) {
+      return (
+        <Notice
+          title="Database update required"
+          action={<div className="mt-5 flex justify-center"><SignOutButton /></div>}
+        >
+          Run <code>supabase/migrations/20260103_roles.sql</code> in your Supabase SQL Editor to enable separate owner and cashier roles, then refresh this page.
+        </Notice>
+      )
+    }
     return (
-      <Notice title="Could not check access" action={<SignOutButton />}>
+      <Notice
+        title="Could not check access"
+        action={<div className="mt-5 flex justify-center"><SignOutButton /></div>}
+      >
         Check your internet connection and try again.
       </Notice>
     )
   }
-  if (access === 'denied') {
+
+  if (view === 'denied') {
     return (
-      <Notice title="No access" action={<SignOutButton />}>
-        {session.user.email} is not set up for this register. Ask the person who installed it to add this email.
+      <Notice
+        title="No access"
+        action={<div className="mt-5 flex justify-center"><SignOutButton /></div>}
+      >
+        {session.user.email} is not assigned as a cashier or owner. Ask the owner to add this email in Supabase.
       </Notice>
+    )
+  }
+
+  if (view === 'cashier_in_admin') {
+    return (
+      <Notice
+        title="Owner access required"
+        action={
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('/')}
+              className="min-h-11 cursor-pointer rounded-lg bg-brand-600 px-4 py-2 font-bold text-white hover:bg-brand-500 active:bg-brand-700"
+            >
+              Back to POS Register
+            </button>
+            <SignOutButton variant="secondary" />
+          </div>
+        }
+      >
+        Sales history and admin reports are restricted to Villamer's owners. Signed in as cashier ({session.user.email}).
+      </Notice>
+    )
+  }
+
+  if (view === 'owner_in_pos') {
+    return (
+      <Notice
+        title="Cashier POS only"
+        action={
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('/admin')}
+              className="min-h-11 cursor-pointer rounded-lg bg-brand-600 px-4 py-2 font-bold text-white hover:bg-brand-500 active:bg-brand-700"
+            >
+              Open Owner Admin
+            </button>
+            <SignOutButton variant="secondary" />
+          </div>
+        }
+      >
+        The POS register is for cashier accounts. You are signed in as an owner ({session.user.email}).
+      </Notice>
+    )
+  }
+
+  if (view === 'admin') {
+    return (
+      <div className="flex h-dvh flex-col overflow-hidden">
+        <PortalHeader badgeLabel="Owner Admin" isAdmin />
+        <main className="flex-1 min-h-0 bg-brand-surface">
+          <Suspense fallback={<Notice title="Loading admin…" />}>
+            <AdminDashboard />
+          </Suspense>
+        </main>
+      </div>
     )
   }
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex shrink-0 items-center justify-between gap-3 bg-stone-900 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-stone-50 sm:pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pb-3 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]">
-        <span className="truncate text-base font-bold sm:text-lg">Villamer's Pizzeria</span>
-        <button
-          onClick={signOut}
-          className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-stone-600 px-4 py-2 text-sm font-medium hover:bg-stone-800 active:bg-stone-800"
-        >
-          Sign out
-        </button>
-      </header>
-      <main className="flex-1 min-h-0">
+      <PortalHeader badgeLabel="Cashier" />
+      <main className="flex-1 min-h-0 bg-brand-surface">
         <PosRegister />
       </main>
     </div>
   )
 }
 
-function Session() {
+function Session({ portal, onNavigate }) {
   const session = useSession()
   if (session === undefined) return <Notice title="Loading…" />
-  if (!session) return <Login />
-  return <Register session={session} />
+  if (!session) return <Login portal={portal} />
+  return <AuthenticatedApp session={session} portal={portal} onNavigate={onNavigate} />
 }
 
 export default function App() {
+  const [portal, setPortal] = useState(() => getPortalFromLocation())
+
+  useEffect(() => {
+    if (window.location.hash === '#admin') {
+      window.history.replaceState(null, '', '/admin')
+      setPortal('admin')
+    }
+    const syncPortal = () => setPortal(getPortalFromLocation())
+    window.addEventListener('popstate', syncPortal)
+    window.addEventListener('hashchange', syncPortal)
+    return () => {
+      window.removeEventListener('popstate', syncPortal)
+      window.removeEventListener('hashchange', syncPortal)
+    }
+  }, [])
+
+  useEffect(() => {
+    document.title = portal === 'admin' ? "Villamer's Owner Admin" : "Villamer's POS Register"
+  }, [portal])
+
+  const navigateTo = useCallback((path) => {
+    if (window.location.pathname !== path || window.location.hash) {
+      window.history.pushState(null, '', path)
+    }
+    setPortal(getPortalFromLocation())
+  }, [])
+
   if (!isConfigured) {
     return (
       <Notice title="Supabase is not connected">
@@ -70,5 +218,5 @@ export default function App() {
       </Notice>
     )
   }
-  return <Session />
+  return <Session portal={portal} onNavigate={navigateTo} />
 }
