@@ -16,6 +16,20 @@ export const INVENTORY_CATEGORY_MAP = Object.fromEntries(
   INVENTORY_CATEGORIES.map((category) => [category.id, category])
 )
 
+export const PERISHABLE_INVENTORY_CATEGORIES = new Set([
+  'dough_sauce',
+  'dairy',
+  'meats',
+  'produce',
+  'sides',
+])
+
+export const EXPIRING_SOON_DAYS = 3
+
+export function isPerishableCategory(category) {
+  return PERISHABLE_INVENTORY_CATEGORIES.has(category)
+}
+
 export const INVENTORY_UNITS = [
   { id: 'g', label: 'Grams (g)' },
   { id: 'kg', label: 'Kilograms (kg)' },
@@ -122,6 +136,153 @@ export function formatSignedQuantity(delta, unit) {
   return unit ? `${sign}${absText} ${unit}` : `${sign}${absText}`
 }
 
+function normalizeDateKey(value) {
+  if (typeof value !== 'string') return ''
+  const trimmed = value.trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return ''
+  const [year, month, day] = trimmed.split('-').map(Number)
+  const d = new Date(Date.UTC(year, month - 1, day))
+  if (
+    d.getUTCFullYear() !== year ||
+    d.getUTCMonth() !== month - 1 ||
+    d.getUTCDate() !== day
+  ) {
+    return ''
+  }
+  return trimmed
+}
+
+export function diffDateKeysInDays(fromDateKey, toDateKey) {
+  const fromNorm = normalizeDateKey(fromDateKey)
+  const toNorm = normalizeDateKey(toDateKey)
+  if (!fromNorm || !toNorm) return null
+  const [fy, fm, fd] = fromNorm.split('-').map(Number)
+  const [ty, tm, td] = toNorm.split('-').map(Number)
+  const fromUtc = Date.UTC(fy, fm - 1, fd)
+  const toUtc = Date.UTC(ty, tm - 1, td)
+  return Math.round((toUtc - fromUtc) / 86_400_000)
+}
+
+export function formatExpiryRelativeLabel(daysUntilExpiry) {
+  if (daysUntilExpiry < -1) return `Expired ${Math.abs(daysUntilExpiry)}d ago`
+  if (daysUntilExpiry === -1) return 'Expired yesterday'
+  if (daysUntilExpiry === 0) return 'Expires today'
+  if (daysUntilExpiry === 1) return 'Expires tomorrow'
+  return `Expires in ${daysUntilExpiry}d`
+}
+
+export function getExpiringStockAlerts(
+  items,
+  movements,
+  { referenceDate = new Date(), withinDays = EXPIRING_SOON_DAYS } = {}
+) {
+  const todayKey = getManilaDateKey(referenceDate)
+  if (!todayKey) return []
+
+  const movementsByItemId = new Map()
+  ;(movements ?? []).forEach((mov, index) => {
+    if (!mov?.item_id) return
+    let list = movementsByItemId.get(mov.item_id)
+    if (!list) {
+      list = []
+      movementsByItemId.set(mov.item_id, list)
+    }
+    list.push({ mov, index })
+  })
+
+  for (const list of movementsByItemId.values()) {
+    list.sort((a, b) => {
+      const timeA = Date.parse(a.mov?.created_at ?? '') || 0
+      const timeB = Date.parse(b.mov?.created_at ?? '') || 0
+      if (timeB !== timeA) return timeB - timeA
+      return a.index - b.index
+    })
+  }
+
+  const alerts = []
+
+  for (const item of items ?? []) {
+    if (item?.is_active === false) continue
+    if (!isPerishableCategory(item?.category)) continue
+    const currentStock = toNumber(item?.current_stock, 0)
+    if (currentStock <= 0) continue
+
+    const itemMovements = movementsByItemId.get(item.id)
+    if (!itemMovements || itemMovements.length === 0) continue
+
+    let remaining = currentStock
+    const activeBatches = []
+
+    for (const { mov } of itemMovements) {
+      if (remaining <= 0) break
+      if (toNumber(mov.quantity_after, 0) <= 0) break
+
+      const delta = toNumber(mov.quantity_delta, 0)
+      if (delta > 0) {
+        const expiryDate =
+          mov.movement_type === 'stock_in' ? normalizeDateKey(mov.expiry_date) : ''
+        if (expiryDate) {
+          activeBatches.push({
+            expiryDate,
+            estimatedQuantity: Math.round(Math.min(remaining, delta) * 1000) / 1000,
+            movementId: mov.id,
+          })
+        }
+        remaining = Math.round((remaining - delta) * 1000) / 1000
+      }
+
+      if (toNumber(mov.quantity_before, 0) <= 0) break
+    }
+
+    const expiringBatches = []
+    for (const batch of activeBatches) {
+      const daysUntilExpiry = diffDateKeysInDays(todayKey, batch.expiryDate)
+      if (daysUntilExpiry !== null && daysUntilExpiry <= withinDays) {
+        expiringBatches.push({ ...batch, daysUntilExpiry })
+      }
+    }
+
+    if (expiringBatches.length === 0) continue
+
+    expiringBatches.sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))
+    const soonest = expiringBatches[0]
+    let estimatedQuantity = 0
+    for (const batch of expiringBatches) {
+      if (batch.expiryDate === soonest.expiryDate) {
+        estimatedQuantity += batch.estimatedQuantity
+      }
+    }
+    estimatedQuantity = Math.round(estimatedQuantity * 1000) / 1000
+
+    const severity =
+      soonest.daysUntilExpiry < 0
+        ? 'expired'
+        : soonest.daysUntilExpiry === 0
+          ? 'today'
+          : 'soon'
+
+    alerts.push({
+      item,
+      itemId: item.id,
+      expiryDate: soonest.expiryDate,
+      daysUntilExpiry: soonest.daysUntilExpiry,
+      severity,
+      estimatedQuantity,
+      expiringBatchCount: expiringBatches.length,
+      movementId: soonest.movementId,
+    })
+  }
+
+  return alerts.sort((a, b) => {
+    if (a.daysUntilExpiry !== b.daysUntilExpiry) {
+      return a.daysUntilExpiry - b.daysUntilExpiry
+    }
+    return String(a.item?.name ?? '').localeCompare(String(b.item?.name ?? ''), 'en', {
+      sensitivity: 'base',
+    })
+  })
+}
+
 export function computeInventorySummary(items, movements, referenceDate = new Date()) {
   let activeCount = 0
   let archivedCount = 0
@@ -186,9 +347,21 @@ export function computeInventorySummary(items, movements, referenceDate = new Da
 
 export function filterInventoryItems(
   items,
-  { search = '', category = 'all', status = 'all', showArchived = false } = {}
+  {
+    search = '',
+    category = 'all',
+    status = 'all',
+    showArchived = false,
+    expiringItemIds = null,
+  } = {}
 ) {
   const query = typeof search === 'string' ? search.trim().toLowerCase() : ''
+  const expiringSet =
+    expiringItemIds instanceof Set
+      ? expiringItemIds
+      : Array.isArray(expiringItemIds)
+        ? new Set(expiringItemIds)
+        : null
 
   const filtered = (items ?? []).filter((item) => {
     const isActive = item?.is_active !== false
@@ -197,9 +370,13 @@ export function filterInventoryItems(
 
     if (status !== 'all') {
       if (!isActive) return false
-      const itemStatus = getStockStatus(item)
-      if (status === 'alerts' && itemStatus !== 'out' && itemStatus !== 'low') return false
-      if (status !== 'alerts' && itemStatus !== status) return false
+      if (status === 'expiring') {
+        if (!expiringSet?.has(item.id)) return false
+      } else {
+        const itemStatus = getStockStatus(item)
+        if (status === 'alerts' && itemStatus !== 'out' && itemStatus !== 'low') return false
+        if (status !== 'alerts' && itemStatus !== status) return false
+      }
     }
 
     if (query) {

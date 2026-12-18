@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { formatManilaDate, formatManilaTime, peso } from '../lib/format'
+import { formatManilaDate, formatManilaShortDate, formatManilaTime, peso } from '../lib/format'
 import {
   buildInventoryCsv,
   buildMovementsCsv,
   filterInventoryItems,
   filterInventoryMovements,
+  formatExpiryRelativeLabel,
   formatQuantity,
   formatSignedQuantity,
+  getExpiringStockAlerts,
   getStockStatus,
   INVENTORY_CATEGORIES,
   INVENTORY_CATEGORY_MAP,
@@ -72,16 +74,58 @@ export default function InventoryPanel({
     [items]
   )
 
-  const filteredItems = useMemo(
-    () =>
-      filterInventoryItems(items, {
-        search: itemSearch,
-        category: categoryFilter,
-        status: statusFilter,
-        showArchived,
-      }),
-    [items, itemSearch, categoryFilter, statusFilter, showArchived]
+  const expiringAlerts = useMemo(
+    () => getExpiringStockAlerts(items, movements),
+    [items, movements]
   )
+
+  const expiringAlertsByItemId = useMemo(
+    () => Object.fromEntries(expiringAlerts.map((alert) => [alert.itemId, alert])),
+    [expiringAlerts]
+  )
+
+  const expiringItemIds = useMemo(
+    () => new Set(expiringAlerts.map((alert) => alert.itemId)),
+    [expiringAlerts]
+  )
+
+  const hasUrgentExpiry = expiringAlerts.some(
+    (alert) => alert.severity === 'expired' || alert.severity === 'today'
+  )
+  const hasExpiredItems = expiringAlerts.some((alert) => alert.severity === 'expired')
+
+  useEffect(() => {
+    if (statusFilter === 'expiring' && expiringAlerts.length === 0) {
+      setStatusFilter('all')
+    }
+  }, [statusFilter, expiringAlerts.length])
+
+  const filteredItems = useMemo(() => {
+    const result = filterInventoryItems(items, {
+      search: itemSearch,
+      category: categoryFilter,
+      status: statusFilter,
+      showArchived,
+      expiringItemIds,
+    })
+
+    if (statusFilter !== 'expiring') return result
+
+    return [...result].sort((a, b) => {
+      const daysA = expiringAlertsByItemId[a.id]?.daysUntilExpiry ?? Number.POSITIVE_INFINITY
+      const daysB = expiringAlertsByItemId[b.id]?.daysUntilExpiry ?? Number.POSITIVE_INFINITY
+      if (daysA !== daysB) return daysA - daysB
+      return String(a.name ?? '').localeCompare(String(b.name ?? ''), 'en', { sensitivity: 'base' })
+    })
+  }, [
+    items,
+    itemSearch,
+    categoryFilter,
+    statusFilter,
+    showArchived,
+    expiringItemIds,
+    expiringAlertsByItemId,
+  ])
 
   const filteredMovements = useMemo(
     () =>
@@ -304,6 +348,79 @@ export default function InventoryPanel({
         </div>
       )}
 
+      {/* Expiring-Soon Alert Strip (Perishable Kitchen Stock) */}
+      {expiringAlerts.length > 0 && (
+        <div
+          className={`flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 sm:px-4 ${
+            hasUrgentExpiry
+              ? 'border-red-200 bg-red-50/85'
+              : 'border-orange-200 bg-orange-50/85'
+          }`}
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span
+              className={`text-xs font-extrabold uppercase tracking-wider ${
+                hasUrgentExpiry ? 'text-red-900' : 'text-orange-900'
+              }`}
+            >
+              {hasExpiredItems ? 'Expiry Alerts' : 'Expiring Soon'} ({expiringAlerts.length}):
+            </span>
+            {expiringAlerts.slice(0, 5).map((alert) => {
+              const isSelected = selectedItemId === alert.itemId
+              const isUrgent = alert.severity !== 'soon'
+              return (
+                <button
+                  key={alert.itemId}
+                  type="button"
+                  onClick={() =>
+                    setSelectedItemId((prev) => (prev === alert.itemId ? '' : alert.itemId))
+                  }
+                  title={`Expires ${formatManilaDate(alert.expiryDate)} · Est. ${formatQuantity(alert.estimatedQuantity, alert.item.unit)} remaining · Click to filter movement history`}
+                  className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors ${
+                    isUrgent
+                      ? 'border-red-200 bg-white text-red-700 hover:bg-red-50'
+                      : 'border-orange-300 bg-white text-orange-900 hover:bg-orange-100/70'
+                  } ${
+                    isSelected
+                      ? isUrgent
+                        ? 'ring-2 ring-red-400/60'
+                        : 'ring-2 ring-orange-400/60'
+                      : ''
+                  }`}
+                >
+                  <span>{alert.item.name}</span>
+                  <span className="text-[11px] font-semibold opacity-80 tabular-nums">
+                    ({formatExpiryRelativeLabel(alert.daysUntilExpiry)} ·{' '}
+                    {formatManilaShortDate(alert.expiryDate)})
+                  </span>
+                </button>
+              )
+            })}
+            {expiringAlerts.length > 5 && (
+              <span
+                className={`text-xs font-semibold tabular-nums ${
+                  hasUrgentExpiry ? 'text-red-800' : 'text-orange-800'
+                }`}
+              >
+                +{expiringAlerts.length - 5} more
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter((prev) => (prev === 'expiring' ? 'all' : 'expiring'))}
+            className={`min-h-8 shrink-0 cursor-pointer rounded-xl border bg-white px-3 py-1 text-xs font-bold ${
+              hasUrgentExpiry
+                ? 'border-red-300 text-red-800 hover:bg-red-100/70'
+                : 'border-orange-300 text-orange-900 hover:bg-orange-100/70'
+            }`}
+          >
+            {statusFilter === 'expiring' ? 'Show all items' : 'Show expiring only'}
+          </button>
+        </div>
+      )}
+
       {/* Row 2: 12-Column Split (Catalog + Movement History) */}
       <div className="grid grid-cols-1 gap-3 sm:gap-3.5 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
         {/* Left 7 columns: Stock Catalog */}
@@ -392,7 +509,13 @@ export default function InventoryPanel({
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1">
-                {STATUS_PILLS.map((pill) => {
+                {(expiringAlerts.length > 0 || statusFilter === 'expiring'
+                  ? [
+                      ...STATUS_PILLS,
+                      { id: 'expiring', label: `Expiring (${expiringAlerts.length})` },
+                    ]
+                  : STATUS_PILLS
+                ).map((pill) => {
                   const active = statusFilter === pill.id
                   return (
                     <button
@@ -462,6 +585,7 @@ export default function InventoryPanel({
                 const catMeta = INVENTORY_CATEGORY_MAP[item.category] ?? INVENTORY_CATEGORY_MAP.other
                 const barPct = getStockBarPercent(item)
                 const isSelectedForHistory = selectedItemId === item.id
+                const expiringAlert = !isArchived ? expiringAlertsByItemId[item.id] ?? null : null
 
                 return (
                   <li
@@ -499,11 +623,25 @@ export default function InventoryPanel({
                               Archived
                             </span>
                           ) : (
-                            <span
-                              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold ${statusMeta.badge}`}
-                            >
-                              {statusMeta.label}
-                            </span>
+                            <>
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold ${statusMeta.badge}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                              {expiringAlert && (
+                                <span
+                                  title={`Earliest active batch expires ${formatManilaDate(expiringAlert.expiryDate)}`}
+                                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+                                    expiringAlert.severity === 'soon'
+                                      ? 'border-orange-200 bg-orange-50 text-orange-800'
+                                      : 'border-red-200 bg-red-50 text-red-700'
+                                  }`}
+                                >
+                                  {formatExpiryRelativeLabel(expiringAlert.daysUntilExpiry)}
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
 
@@ -715,6 +853,11 @@ export default function InventoryPanel({
                   badge: 'border-stone-200 bg-stone-100 text-stone-700',
                 }
                 const delta = toNumber(mov.quantity_delta, 0)
+                const activeExpiringAlert = expiringAlertsByItemId[mov.item_id] ?? null
+                const isActiveExpiringMovement =
+                  mov.movement_type === 'stock_in' &&
+                  Boolean(mov.expiry_date) &&
+                  activeExpiringAlert?.expiryDate === mov.expiry_date
 
                 return (
                   <li key={mov.id} className="px-3.5 py-2.5 sm:px-4">
@@ -765,7 +908,15 @@ export default function InventoryPanel({
                         {mov.supplier && <span>Supplier: {mov.supplier}</span>}
                         {mov.reason && <span>Reason: {mov.reason}</span>}
                         {mov.expiry_date && (
-                          <span className="tabular-nums">
+                          <span
+                            className={`tabular-nums ${
+                              isActiveExpiringMovement
+                                ? activeExpiringAlert.severity === 'soon'
+                                  ? 'font-bold text-orange-700'
+                                  : 'font-bold text-red-700'
+                                : ''
+                            }`}
+                          >
                             Exp: {formatManilaDate(mov.expiry_date)}
                           </span>
                         )}
