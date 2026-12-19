@@ -96,26 +96,30 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
   const [containerSize, setContainerSize] = useState({ width: 640, height: 220 })
 
   const containerRef = useRef(null)
+  const hasPreviousData = summary.prevTotalSales > 0
+  const isEmpty = summary.orderCount === 0 && !hasPreviousData
 
   useEffect(() => {
     const el = containerRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const updateSize = () => {
       const rect = el.getBoundingClientRect()
-      const nextW = Math.round(rect.width)
-      const nextH = Math.round(rect.height)
+      const nextW = Math.floor(rect.width)
+      const nextH = Math.floor(rect.height)
       if (nextW > 0 || nextH > 0) {
-        setContainerSize((prev) => ({
-          width: nextW > 0 ? nextW : prev.width,
-          height: nextH > 0 ? nextH : prev.height,
-        }))
+        setContainerSize((prev) => {
+          const width = nextW > 0 ? nextW : prev.width
+          const height = nextH > 0 ? nextH : prev.height
+          if (prev.width === width && prev.height === height) return prev
+          return { width, height }
+        })
       }
     }
     updateSize()
     const observer = new ResizeObserver(updateSize)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [summary.orderCount, series.length])
+  }, [isEmpty])
 
   useEffect(() => {
     setActiveIndex(null)
@@ -136,11 +140,10 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
   const inspectedPoint = inspectedIndex !== null ? series[inspectedIndex] : null
   const inspectedDelta = formatPointChange(inspectedPoint)
   const overallBadge = formatOverallBadge(summary.salesTrend, comparisonLabel)
-  const hasPreviousData = summary.prevTotalSales > 0
 
   const containerWidth = Math.max(240, containerSize.width)
-  const chartHeight = Math.max(160, Math.min(340, containerSize.height || 220))
-  const pad = { top: 14, right: 14, bottom: 26, left: containerWidth < 480 ? 46 : 54 }
+  const chartHeight = Math.max(140, containerSize.height || 240)
+  const pad = { top: 14, right: containerWidth < 480 ? 16 : 20, bottom: 26, left: containerWidth < 480 ? 46 : 54 }
   const plotW = Math.max(120, containerWidth - pad.left - pad.right)
   const plotH = Math.max(90, chartHeight - pad.top - pad.bottom)
 
@@ -178,7 +181,7 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
     return pad.top + plotH - ratio * plotH
   }
 
-  const maxVisibleXLabels = Math.max(3, Math.floor(plotW / 54))
+  const maxVisibleXLabels = Math.max(3, Math.floor(plotW / (containerWidth < 480 ? 64 : 72)))
   const labelInterval = Math.max(1, Math.ceil(count / maxVisibleXLabels))
 
   const areaPoints = useMemo(() => {
@@ -203,13 +206,13 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
         : 'rgba(68, 64, 60, 0.07)'
 
   return (
-    <section className="flex h-full min-h-0 flex-col rounded-2xl border border-stone-200/90 bg-white p-3.5 shadow-xs sm:p-4">
+    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white p-3.5 shadow-xs sm:p-4">
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-bold text-stone-900">Sales Trend</h2>
             <span
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums ${overallBadge.style}`}
+              className={`inline-flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums ${overallBadge.style}`}
             >
               {overallBadge.label}
             </span>
@@ -284,7 +287,7 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
         </div>
       )}
 
-      {summary.orderCount === 0 && !hasPreviousData ? (
+      {isEmpty ? (
         <div className="mt-3 flex min-h-[180px] flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/60 px-4 text-center">
           <p className="text-sm font-semibold text-stone-700">No recorded sales in this period yet</p>
           <p className="mt-1 max-w-sm text-xs text-stone-500">
@@ -292,12 +295,15 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
           </p>
         </div>
       ) : (
-        <div ref={containerRef} className="relative mt-2 min-h-[210px] w-full flex-1 select-none lg:min-h-[160px]">
+        <div
+          ref={containerRef}
+          className="relative mt-2 h-[220px] w-full overflow-hidden select-none touch-pan-y sm:h-[250px] lg:h-[240px] bento:h-auto bento:min-h-[200px] bento:flex-1"
+        >
           <svg
             width={containerWidth}
             height={chartHeight}
             viewBox={`0 0 ${containerWidth} ${chartHeight}`}
-            className="absolute inset-0 block overflow-visible"
+            className="absolute inset-0 block h-full w-full"
             role="img"
             aria-label="Sales trend chart showing upward and downward sales movement"
             onMouseLeave={() => setActiveIndex(null)}
@@ -455,12 +461,18 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
               if (!showLabel) return null
               // Avoid crowding the last label with the penultimate label
               if (idx !== count - 1 && count - 1 - idx < labelInterval * 0.55) return null
+              const anchor =
+                idx === 0 && chartMode === 'line'
+                  ? 'start'
+                  : idx === count - 1 && chartMode === 'line'
+                    ? 'end'
+                    : 'middle'
               return (
                 <text
                   key={`xlabel-${pt.key}`}
                   x={getPointX(idx)}
                   y={chartHeight - 8}
-                  textAnchor="middle"
+                  textAnchor={anchor}
                   className={`text-[11px] ${
                     inspectedIndex === idx ? 'fill-stone-900 font-bold' : 'fill-stone-500'
                   }`}

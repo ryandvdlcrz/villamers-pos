@@ -302,7 +302,7 @@ export default function SalesHistoryList({
           ) : null}
         </div>
       ) : (
-        <ul className="max-h-[420px] flex-1 divide-y divide-stone-100 overflow-y-auto lg:max-h-none lg:min-h-0">
+        <ul className="max-h-[420px] flex-1 divide-y divide-stone-100 overflow-y-auto bento:max-h-none bento:min-h-0">
           {pageOrders.map((order) => {
             const summary = summarizeItems(order.order_items)
             const isCancelled = order.status === 'cancelled'

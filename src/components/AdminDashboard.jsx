@@ -164,7 +164,11 @@ export default function AdminDashboard() {
         : lastUpdated
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto lg:overflow-hidden">
+    <div
+      className={`flex h-full min-h-0 flex-col overflow-y-auto ${
+        section === 'sales' ? 'bento:overflow-hidden' : 'lg:overflow-hidden'
+      }`}
+    >
       {/* Compact dashboard header bar with Sales / Inventory switcher */}
       <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-stone-200/80 bg-canvas/95 px-3 py-2.5 backdrop-blur-sm sm:px-5">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -360,7 +364,7 @@ export default function AdminDashboard() {
         />
       ) : (
         /* Main one-page sales bento dashboard body */
-        <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 lg:min-h-0 lg:pb-3.5">
+        <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 bento:min-h-0 bento:pb-3.5">
         {loading && orders.length === 0 ? (
           <div className="flex flex-1 items-center justify-center py-16">
             <p className="text-base font-medium text-stone-600">Loading sales history…</p>
@@ -451,10 +455,10 @@ export default function AdminDashboard() {
             </div>
 
             {/* Row 2: 12-Column Bento Main Area */}
-            <div className="grid grid-cols-1 gap-3 sm:gap-3.5 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
+            <div className="grid grid-cols-1 gap-3 sm:gap-3.5 lg:grid-cols-12 bento:min-h-0 bento:flex-1">
               {/* Left 7 columns: Trend Graph + Payment/Top Items */}
-              <div className="flex flex-col gap-3 sm:gap-3.5 lg:col-span-7 lg:min-h-0">
-                <div className="lg:min-h-0 lg:flex-1">
+              <div className="flex flex-col gap-3 sm:gap-3.5 lg:col-span-7 bento:min-h-0">
+                <div className="bento:min-h-0 bento:flex-1">
                   <SalesTrendChart
                     series={series}
                     summary={summary}
@@ -548,7 +552,7 @@ export default function AdminDashboard() {
               </div>
 
               {/* Right 5 columns: Scrollable Sales History */}
-              <div className="lg:col-span-5 lg:min-h-0">
+              <div className="lg:col-span-5 bento:min-h-0">
                 <SalesHistoryList
                   orders={historyOrders}
                   range={range}
