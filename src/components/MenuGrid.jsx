@@ -198,6 +198,8 @@ export default function MenuGrid({
                 key={product.id}
                 type="button"
                 disabled={!available}
+                aria-pressed={!optionHint ? qtyInCart > 0 : undefined}
+                title={available && !optionHint && qtyInCart > 0 ? 'Click to remove from order' : undefined}
                 onClick={() => onSelectProduct(product)}
                 className={`group relative flex flex-col overflow-hidden rounded-2xl border p-0 text-left transition ${
                   available

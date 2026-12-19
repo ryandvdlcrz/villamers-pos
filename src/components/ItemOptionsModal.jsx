@@ -3,12 +3,19 @@ import { peso } from '../lib/format'
 import {
   fromCentavos,
   getUnitPrice,
+  makeLineKey,
   MAX_ITEM_QUANTITY,
   toCentavos,
 } from '../lib/order'
 import ProductImage from './ProductImage'
 
-export default function ItemOptionsModal({ product, onAdd, onClose }) {
+export default function ItemOptionsModal({
+  product,
+  cartItems = [],
+  onAdd,
+  onRemove,
+  onClose,
+}) {
   const variants = product.product_variants ?? []
   const modifiers = product.product_modifiers ?? []
   const requiresVariant = variants.length > 0
@@ -33,6 +40,13 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
   const missingModifier = requiresModifier && !selectedModifier
   const canSubmit = !missingVariant && !missingModifier
 
+  const selectedKey = canSubmit
+    ? makeLineKey(product.id, selectedVariant?.id ?? null, selectedModifier?.id ?? null)
+    : null
+  const existingItem = selectedKey
+    ? cartItems.find((item) => item.key === selectedKey) ?? null
+    : null
+
   let buttonLabel = 'Add to Order'
   if (missingVariant && missingModifier) {
     buttonLabel = 'Select size & flavor'
@@ -40,6 +54,8 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
     buttonLabel = 'Select size'
   } else if (missingModifier) {
     buttonLabel = 'Select flavor'
+  } else if (existingItem) {
+    buttonLabel = 'Remove from Order'
   } else {
     const unitPrice = getUnitPrice(product, selectedVariant)
     const subtotal = fromCentavos(toCentavos(unitPrice) * quantity)
@@ -49,7 +65,11 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
   function handleSubmit(e) {
     e.preventDefault()
     if (!canSubmit) return
-    onAdd(product, selectedVariant, selectedModifier, quantity)
+    if (existingItem) {
+      onRemove?.(existingItem.key)
+    } else {
+      onAdd(product, selectedVariant, selectedModifier, quantity)
+    }
     onClose()
   }
 
@@ -162,41 +182,51 @@ export default function ItemOptionsModal({ product, onAdd, onClose }) {
             </section>
           )}
 
-          <section className="flex items-center justify-between border-t border-stone-200 pt-4">
-            <span className="text-sm font-bold uppercase tracking-wide text-stone-700">
-              Quantity
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label="Decrease quantity"
-                disabled={quantity <= 1}
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 hover:bg-stone-100 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                −
-              </button>
-              <span className="min-w-8 text-center text-lg font-bold text-stone-900 tabular-nums">
-                {quantity}
+          {existingItem ? (
+            <section className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+              Already in order ({existingItem.quantity}×) — use + in Current Order to increase quantity.
+            </section>
+          ) : (
+            <section className="flex items-center justify-between border-t border-stone-200 pt-4">
+              <span className="text-sm font-bold uppercase tracking-wide text-stone-700">
+                Quantity
               </span>
-              <button
-                type="button"
-                aria-label="Increase quantity"
-                disabled={quantity >= MAX_ITEM_QUANTITY}
-                onClick={() => setQuantity((q) => Math.min(MAX_ITEM_QUANTITY, q + 1))}
-                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 hover:bg-stone-100 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                +
-              </button>
-            </div>
-          </section>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
+                  disabled={quantity <= 1}
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 hover:bg-stone-100 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  −
+                </button>
+                <span className="min-w-8 text-center text-lg font-bold text-stone-900 tabular-nums">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  disabled={quantity >= MAX_ITEM_QUANTITY}
+                  onClick={() => setQuantity((q) => Math.min(MAX_ITEM_QUANTITY, q + 1))}
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-white text-lg font-bold text-stone-800 hover:bg-stone-100 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  +
+                </button>
+              </div>
+            </section>
+          )}
         </div>
 
         <div className="border-t border-stone-200 bg-canvas/80 px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           <button
             type="submit"
             disabled={!canSubmit}
-            className="min-h-12 w-full cursor-pointer rounded-xl bg-brand-600 px-4 py-3 text-base font-bold text-white hover:bg-brand-500 active:bg-brand-700 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-600"
+            className={`min-h-12 w-full cursor-pointer rounded-xl px-4 py-3 text-base font-bold disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-600 ${
+              existingItem
+                ? 'border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 active:bg-red-200'
+                : 'bg-brand-600 text-white hover:bg-brand-500 active:bg-brand-700'
+            }`}
           >
             {buttonLabel}
           </button>

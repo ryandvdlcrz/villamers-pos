@@ -29,6 +29,7 @@ export default function PosRegister() {
     notes,
     setNotes,
     addItem,
+    toggleItem,
     setQuantity,
     removeItem,
     removeUnavailableItems,
@@ -150,7 +151,7 @@ export default function PosRegister() {
     if (hasOptions) {
       setOptionProductId(product.id)
     } else {
-      addItem(product)
+      toggleItem(product)
     }
   }
 
@@ -306,7 +307,9 @@ export default function PosRegister() {
       {optionProduct && (
         <ItemOptionsModal
           product={optionProduct}
+          cartItems={items}
           onAdd={addItem}
+          onRemove={removeItem}
           onClose={() => setOptionProductId(null)}
         />
       )}

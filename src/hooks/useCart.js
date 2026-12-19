@@ -57,6 +57,35 @@ export function useCart() {
     })
   }, [])
 
+  const toggleItem = useCallback((product, variant = null, modifier = null, quantity = 1) => {
+    const qtyToAdd = clampQuantity(quantity)
+    const variantId = variant?.id ?? null
+    const modifierId = modifier?.id ?? null
+    const key = makeLineKey(product.id, variantId, modifierId)
+    const unitPrice = getUnitPrice(product, variant)
+
+    setItems((prev) => {
+      if (prev.some((item) => item.key === key)) {
+        return prev.filter((item) => item.key !== key)
+      }
+      return [
+        ...prev,
+        {
+          key,
+          productId: product.id,
+          productName: product.name,
+          variantId,
+          variantName: variant?.variant_name ?? null,
+          modifierId,
+          modifierName: modifier?.modifier_name ?? null,
+          unitPrice,
+          quantity: qtyToAdd,
+          unavailableReason: null,
+        },
+      ]
+    })
+  }, [])
+
   const setQuantity = useCallback((key, nextQty) => {
     const parsed = Math.trunc(Number(nextQty))
     if (!Number.isFinite(parsed) || parsed <= 0) {
@@ -112,6 +141,7 @@ export function useCart() {
     notes,
     setNotes,
     addItem,
+    toggleItem,
     setQuantity,
     removeItem,
     removeUnavailableItems,
