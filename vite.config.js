@@ -9,6 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.ico'],
       manifest: {
         name: "Villamer's Pizzeria POS",

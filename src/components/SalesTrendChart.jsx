@@ -93,7 +93,7 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
   const [chartMode, setChartMode] = useState('line')
   const [showCompare, setShowCompare] = useState(true)
   const [activeIndex, setActiveIndex] = useState(null)
-  const [containerSize, setContainerSize] = useState({ width: 640, height: 220 })
+  const [containerSize, setContainerSize] = useState({ width: 560, height: 240 })
 
   const containerRef = useRef(null)
   const hasPreviousData = summary.prevTotalSales > 0
@@ -206,7 +206,7 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
         : 'rgba(68, 64, 60, 0.07)'
 
   return (
-    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white p-3.5 shadow-xs sm:p-4">
+    <section className="flex flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white p-3.5 shadow-xs sm:p-4 bento:h-full bento:min-h-0">
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -297,7 +297,7 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
       ) : (
         <div
           ref={containerRef}
-          className="relative mt-2 h-[220px] w-full overflow-hidden select-none touch-pan-y sm:h-[250px] lg:h-[240px] bento:h-auto bento:min-h-[200px] bento:flex-1"
+          className="relative mt-2 h-[220px] w-full shrink-0 overflow-hidden select-none touch-pan-y sm:h-[250px] lg:h-[240px] bento:h-auto bento:min-h-[200px] bento:flex-1 bento:shrink"
         >
           <svg
             width={containerWidth}

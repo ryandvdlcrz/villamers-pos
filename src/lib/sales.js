@@ -184,25 +184,26 @@ export function getRangeBounds(range, now = new Date()) {
   }
 }
 
-export function computeTrend(currentCents, previousCents) {
-  const diffCents = currentCents - previousCents
+export function computeTrend(currentValue, previousValue, { isCents = true } = {}) {
+  const diffCents = currentValue - previousValue
+  const diff = isCents ? fromCentavos(diffCents) : diffCents
   const direction = diffCents > 0 ? 'up' : diffCents < 0 ? 'down' : 'flat'
 
-  if (previousCents > 0) {
+  if (previousValue > 0) {
     return {
       diffCents,
-      diff: fromCentavos(diffCents),
+      diff,
       direction,
-      percentChange: Math.round((diffCents / previousCents) * 1000) / 10,
+      percentChange: Math.round((diffCents / previousValue) * 1000) / 10,
       hasBaseline: true,
     }
   }
 
   return {
     diffCents,
-    diff: fromCentavos(diffCents),
+    diff,
     direction,
-    percentChange: currentCents > 0 ? 100 : 0,
+    percentChange: currentValue > 0 ? 100 : 0,
     hasBaseline: false,
   }
 }
@@ -426,7 +427,7 @@ export function buildSalesAnalytics(orders, range, now = new Date()) {
     prevTotalSales: fromCentavos(prevSalesCents),
     prevOrderCount,
     salesTrend: computeTrend(totalSalesCents, prevSalesCents),
-    ordersTrend: computeTrend(orderCount, prevOrderCount),
+    ordersTrend: computeTrend(orderCount, prevOrderCount, { isCents: false }),
     avgOrderTrend: computeTrend(avgOrderCents, prevAvgOrderCents),
   }
 
