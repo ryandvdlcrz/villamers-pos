@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { peso, pesoCompact } from '../lib/format'
+import { SALES_RANGES } from '../lib/sales'
 
 const DIRECTION_STYLES = {
   up: {
@@ -89,7 +90,13 @@ function formatPointChange(point) {
   return { text: '— Unchanged vs prev', cls: 'text-stone-600' }
 }
 
-export default function SalesTrendChart({ series, summary, comparisonLabel }) {
+export default function SalesTrendChart({
+  series,
+  summary,
+  range,
+  onRangeChange,
+  comparisonLabel,
+}) {
   const [chartMode, setChartMode] = useState('line')
   const [showCompare, setShowCompare] = useState(true)
   const [activeIndex, setActiveIndex] = useState(null)
@@ -220,6 +227,32 @@ export default function SalesTrendChart({ series, summary, comparisonLabel }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-xl bg-stone-100 p-1"
+            role="group"
+            aria-label="Sales trend period"
+          >
+            {SALES_RANGES.map((item) => {
+              const active = range === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={item.label}
+                  aria-pressed={active}
+                  onClick={() => onRangeChange?.(item.id)}
+                  className={`min-h-8 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition sm:px-3 ${
+                    active
+                      ? 'bg-ink text-white shadow-xs'
+                      : 'text-stone-700 hover:bg-stone-200/70'
+                  }`}
+                >
+                  {item.shortLabel}
+                </button>
+              )
+            })}
+          </div>
+
           {hasPreviousData && (
             <button
               type="button"

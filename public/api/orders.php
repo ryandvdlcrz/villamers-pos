@@ -80,8 +80,7 @@ if ($method === 'GET') {
                     total_amount, amount_tendered, change_amount, payment_reference, notes,
                     in_prep_at, ready_at, completed_at, created_at, updated_at
              FROM orders
-             ORDER BY created_at DESC, ticket_number DESC
-             LIMIT 2000'
+             ORDER BY created_at DESC, ticket_number DESC'
         );
     }
 

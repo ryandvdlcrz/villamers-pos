@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchOrders, setOrderStatus } from '../lib/api'
-import { getRangeBounds } from '../lib/sales'
 
 const SALES_POLL_MS = 8000
 
-export function useSalesHistory(range) {
+export function useSalesHistory() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -24,8 +23,7 @@ export function useSalesHistory(range) {
       setRefreshing(true)
     }
 
-    const { queryStartDateKey } = getRangeBounds(range)
-    const { data, error: fetchError } = await fetchOrders({ from: queryStartDateKey })
+    const { data, error: fetchError } = await fetchOrders()
 
     if (seq !== requestSeqRef.current) return
 
@@ -40,7 +38,7 @@ export function useSalesHistory(range) {
 
     setLoading(false)
     setRefreshing(false)
-  }, [range])
+  }, [])
 
   useEffect(() => {
     load({ silent: false })

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { formatManilaTime, peso } from '../lib/format'
+import { formatManilaDate, formatManilaTime, peso } from '../lib/format'
 import { computeInventorySummary } from '../lib/inventory'
 import { computeMenuSummary } from '../lib/menu'
 import { PAYMENT_METHOD_LABEL } from '../lib/order'
-import { buildSalesAnalytics, SALES_RANGES } from '../lib/sales'
+import { buildAllTimeSalesOverview, buildSalesAnalytics, SALES_RANGES } from '../lib/sales'
 import { useInventory } from '../hooks/useInventory'
 import { useMenuManager } from '../hooks/useMenuManager'
 import { useSalesHistory, useDaySalesHistory } from '../hooks/useSalesHistory'
@@ -26,48 +26,9 @@ function getAdminSectionFromLocation() {
   return 'sales'
 }
 
-function TrendPill({ trend, comparisonLabel, isCurrency = false }) {
-  const { direction, percentChange, diff, hasBaseline } = trend
-
-  if (direction === 'up') {
-    const deltaText = isCurrency ? `+${peso(Math.abs(diff))}` : `+${Math.abs(diff)}`
-    return (
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums sm:text-xs">
-        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">
-          ▲ {hasBaseline ? `+${percentChange}%` : 'New'}
-        </span>
-        <span className="text-emerald-700">{deltaText}</span>
-        <span className="font-medium text-stone-400">{comparisonLabel}</span>
-      </div>
-    )
-  }
-
-  if (direction === 'down') {
-    const deltaText = isCurrency ? `-${peso(Math.abs(diff))}` : `-${Math.abs(diff)}`
-    return (
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums sm:text-xs">
-        <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-red-700">
-          ▼ {percentChange}%
-        </span>
-        <span className="text-red-700">{deltaText}</span>
-        <span className="font-medium text-stone-400">{comparisonLabel}</span>
-      </div>
-    )
-  }
-
-  return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-stone-500 tabular-nums sm:text-xs">
-      <span className="inline-flex items-center rounded-full border border-stone-200 bg-stone-100 px-2 py-0.5 font-bold text-stone-600">
-        — 0%
-      </span>
-      <span>{comparisonLabel}</span>
-    </div>
-  )
-}
-
 export default function AdminDashboard() {
   const [section, setSection] = useState(() => getAdminSectionFromLocation())
-  const [range, setRange] = useState('7d')
+  const [trendRange, setTrendRange] = useState('7d')
   const [historyDate, setHistoryDate] = useState('')
   const [selectedOrderId, setSelectedOrderId] = useState(null)
 
@@ -101,7 +62,7 @@ export default function AdminDashboard() {
   }
 
   const { orders, loading, refreshing, error, lastUpdated, reload, cancelOrder } =
-    useSalesHistory(range)
+    useSalesHistory()
   const dayHistory = useDaySalesHistory(historyDate)
   const inventory = useInventory()
   const menuAdmin = useMenuManager()
@@ -135,19 +96,22 @@ export default function AdminDashboard() {
     [menuAdmin.products]
   )
 
-  const rangeMeta = SALES_RANGES.find((r) => r.id === range) ?? SALES_RANGES[1]
+  const trendRangeMeta = SALES_RANGES.find((r) => r.id === trendRange) ?? SALES_RANGES[1]
 
-  const analytics = useMemo(() => buildSalesAnalytics(orders, range), [orders, range])
-  const { currentAllOrders, summary, series, paymentBreakdown, topItems } = analytics
+  const overview = useMemo(() => buildAllTimeSalesOverview(orders), [orders])
+  const trendAnalytics = useMemo(
+    () => buildSalesAnalytics(orders, trendRange),
+    [orders, trendRange]
+  )
 
-  const historyOrders = historyDate ? dayHistory.orders : currentAllOrders
+  const historyOrders = historyDate ? dayHistory.orders : orders
 
   const selectedOrder = useMemo(
     () =>
       historyOrders.find((o) => o.id === selectedOrderId) ??
-      currentAllOrders.find((o) => o.id === selectedOrderId) ??
+      orders.find((o) => o.id === selectedOrderId) ??
       null,
-    [historyOrders, currentAllOrders, selectedOrderId]
+    [historyOrders, orders, selectedOrderId]
   )
 
   function handleRefresh() {
@@ -171,7 +135,7 @@ export default function AdminDashboard() {
     return result
   }
 
-  const visibleTopItems = topItems.slice(0, 4)
+  const visibleTopItems = overview.topItems.slice(0, 4)
   const maxTopRevenue = visibleTopItems.length > 0 ? visibleTopItems[0].revenueCents : 0
   const isBusyRefreshing =
     section === 'menu'
@@ -300,25 +264,7 @@ export default function AdminDashboard() {
                 </button>
               </>
             )
-          ) : (
-            <>
-              <label htmlFor="sales-range-select" className="sr-only">
-                Sales period
-              </label>
-              <select
-                id="sales-range-select"
-                value={range}
-                onChange={(e) => setRange(e.target.value)}
-                className="min-h-10 cursor-pointer rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-bold text-stone-900 shadow-xs hover:border-stone-400 sm:px-3 sm:text-sm"
-              >
-                {SALES_RANGES.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
+          ) : null}
 
           <button
             type="button"
@@ -406,13 +352,13 @@ export default function AdminDashboard() {
                   Total Sales
                 </p>
                 <p className="mt-1 text-xl font-extrabold text-stone-900 tabular-nums sm:text-2xl">
-                  {peso(summary.totalSales)}
+                  {peso(overview.summary.totalSales)}
                 </p>
-                <TrendPill
-                  trend={summary.salesTrend}
-                  comparisonLabel={rangeMeta.comparisonLabel}
-                  isCurrency
-                />
+                <p className="mt-1.5 text-[11px] font-medium text-stone-500 sm:text-xs">
+                  {overview.summary.firstBusinessDate
+                    ? `All time · Since ${formatManilaDate(overview.summary.firstBusinessDate)}`
+                    : 'All time'}
+                </p>
               </div>
 
               <div className="rounded-2xl border border-stone-200/90 bg-white p-3 shadow-xs sm:p-3.5">
@@ -420,15 +366,14 @@ export default function AdminDashboard() {
                   Orders
                 </p>
                 <p className="mt-1 text-xl font-extrabold text-stone-900 tabular-nums sm:text-2xl">
-                  {summary.orderCount.toLocaleString('en-PH')}
+                  {overview.summary.orderCount.toLocaleString('en-PH')}
                 </p>
-                <TrendPill
-                  trend={summary.ordersTrend}
-                  comparisonLabel={rangeMeta.comparisonLabel}
-                />
-                {summary.cancelledCount > 0 && (
+                <p className="mt-1.5 text-[11px] font-medium text-stone-500 sm:text-xs">
+                  All-time recorded orders
+                </p>
+                {overview.summary.cancelledCount > 0 && (
                   <p className="mt-1 text-[11px] font-medium text-stone-500 tabular-nums">
-                    {summary.cancelledCount} cancelled ({peso(summary.cancelledTotal)})
+                    {overview.summary.cancelledCount} cancelled ({peso(overview.summary.cancelledTotal)})
                   </p>
                 )}
               </div>
@@ -438,13 +383,11 @@ export default function AdminDashboard() {
                   Avg. Order
                 </p>
                 <p className="mt-1 text-xl font-extrabold text-stone-900 tabular-nums sm:text-2xl">
-                  {peso(summary.avgOrder)}
+                  {peso(overview.summary.avgOrder)}
                 </p>
-                <TrendPill
-                  trend={summary.avgOrderTrend}
-                  comparisonLabel={rangeMeta.comparisonLabel}
-                  isCurrency
-                />
+                <p className="mt-1.5 text-[11px] font-medium text-stone-500 sm:text-xs">
+                  All-time average ticket
+                </p>
               </div>
 
               <div className="rounded-2xl border border-stone-200/90 bg-white p-3 shadow-xs sm:p-3.5">
@@ -452,10 +395,10 @@ export default function AdminDashboard() {
                   Items Sold
                 </p>
                 <p className="mt-1 text-xl font-extrabold text-stone-900 tabular-nums sm:text-2xl">
-                  {summary.itemsSold.toLocaleString('en-PH')}
+                  {overview.summary.itemsSold.toLocaleString('en-PH')}
                 </p>
                 <p className="mt-1.5 text-[11px] font-medium text-stone-500 tabular-nums sm:text-xs">
-                  {summary.takeOutCount} Take Out · {summary.dineInCount} Dine In
+                  {overview.summary.takeOutCount} Take Out · {overview.summary.dineInCount} Dine In
                 </p>
               </div>
             </div>
@@ -466,10 +409,11 @@ export default function AdminDashboard() {
               <div className="flex flex-col gap-3 sm:gap-3.5 xl:col-span-7 bento:min-h-0">
                 <div className="bento:min-h-0 bento:flex-1">
                   <SalesTrendChart
-                    series={series}
-                    summary={summary}
-                    range={range}
-                    comparisonLabel={rangeMeta.comparisonLabel}
+                    series={trendAnalytics.series}
+                    summary={trendAnalytics.summary}
+                    range={trendRange}
+                    onRangeChange={setTrendRange}
+                    comparisonLabel={trendRangeMeta.comparisonLabel}
                   />
                 </div>
 
@@ -479,11 +423,11 @@ export default function AdminDashboard() {
                       <h2 className="text-sm font-bold text-stone-900 sm:text-base">
                         Payment Methods
                       </h2>
-                      <span className="text-[11px] text-stone-500">{rangeMeta.label}</span>
+                      <span className="text-[11px] text-stone-500">All time</span>
                     </div>
 
                     <div className="mt-2.5 space-y-2.5">
-                      {paymentBreakdown.map((row) => (
+                      {overview.paymentBreakdown.map((row) => (
                         <div key={row.method}>
                           <div className="flex items-baseline justify-between gap-2 text-xs">
                             <span className="font-semibold text-stone-900">
@@ -515,7 +459,7 @@ export default function AdminDashboard() {
                       <h2 className="text-sm font-bold text-stone-900 sm:text-base">
                         Top Selling Items
                       </h2>
-                      <span className="text-[11px] text-stone-500">By revenue</span>
+                      <span className="text-[11px] text-stone-500">All time · By revenue</span>
                     </div>
 
                     {visibleTopItems.length === 0 ? (
@@ -561,8 +505,8 @@ export default function AdminDashboard() {
               <div className="xl:col-span-5 bento:min-h-0">
                 <SalesHistoryList
                   orders={historyOrders}
-                  range={range}
-                  rangeLabel={rangeMeta.label}
+                  range="all"
+                  rangeLabel="All Time"
                   selectedDate={historyDate}
                   onSelectDate={setHistoryDate}
                   loading={historyDate ? dayHistory.loading : false}

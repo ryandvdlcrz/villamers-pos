@@ -270,6 +270,105 @@ function formatBucketLabels(key, bucketType) {
   }
 }
 
+export function buildAllTimeSalesOverview(orders) {
+  let totalSalesCents = 0
+  let orderCount = 0
+  let itemsSold = 0
+  let dineInCount = 0
+  let takeOutCount = 0
+  let cancelledCount = 0
+  let cancelledTotalCents = 0
+  let firstBusinessDate = ''
+  let lastBusinessDate = ''
+
+  const paymentMap = {
+    cash: { method: 'cash', totalCents: 0, orderCount: 0 },
+    gcash: { method: 'gcash', totalCents: 0, orderCount: 0 },
+  }
+  const itemMap = new Map()
+
+  for (const order of orders ?? []) {
+    const orderCents = toCentavos(order.total_amount)
+    if (order.status === 'cancelled') {
+      cancelledCount += 1
+      cancelledTotalCents += orderCents
+      continue
+    }
+
+    const bDate = getOrderBusinessDate(order)
+    if (bDate) {
+      if (!firstBusinessDate || bDate < firstBusinessDate) firstBusinessDate = bDate
+      if (!lastBusinessDate || bDate > lastBusinessDate) lastBusinessDate = bDate
+    }
+
+    orderCount += 1
+    totalSalesCents += orderCents
+
+    if (order.order_type === 'dine_in') dineInCount += 1
+    else takeOutCount += 1
+
+    if (paymentMap[order.payment_method]) {
+      paymentMap[order.payment_method].totalCents += orderCents
+      paymentMap[order.payment_method].orderCount += 1
+    }
+
+    for (const item of order.order_items ?? []) {
+      const qty = Number(item.quantity) || 0
+      const subtotalCents = toCentavos(item.subtotal)
+      itemsSold += qty
+
+      const name = item.product_name || 'Item'
+      const entry = itemMap.get(name) ?? { name, quantity: 0, revenueCents: 0 }
+      entry.quantity += qty
+      entry.revenueCents += subtotalCents
+      itemMap.set(name, entry)
+    }
+  }
+
+  const avgOrderCents = orderCount > 0 ? Math.round(totalSalesCents / orderCount) : 0
+
+  const summary = {
+    totalSalesCents,
+    totalSales: fromCentavos(totalSalesCents),
+    orderCount,
+    avgOrderCents,
+    avgOrder: fromCentavos(avgOrderCents),
+    itemsSold,
+    dineInCount,
+    takeOutCount,
+    cancelledCount,
+    cancelledTotal: fromCentavos(cancelledTotalCents),
+    firstBusinessDate,
+    lastBusinessDate,
+  }
+
+  const paymentBreakdown = ['cash', 'gcash'].map((method) => {
+    const row = paymentMap[method]
+    return {
+      method,
+      totalCents: row.totalCents,
+      total: fromCentavos(row.totalCents),
+      orderCount: row.orderCount,
+      sharePercent: totalSalesCents > 0 ? Math.round((row.totalCents / totalSalesCents) * 1000) / 10 : 0,
+    }
+  })
+
+  const topItems = [...itemMap.values()]
+    .sort((a, b) => b.revenueCents - a.revenueCents || b.quantity - a.quantity)
+    .slice(0, 5)
+    .map((entry) => ({
+      ...entry,
+      revenue: fromCentavos(entry.revenueCents),
+      sharePercent: totalSalesCents > 0 ? Math.round((entry.revenueCents / totalSalesCents) * 1000) / 10 : 0,
+    }))
+
+  return {
+    summary,
+    paymentBreakdown,
+    topItems,
+  }
+}
+
 export function buildSalesAnalytics(orders, range, now = new Date()) {
   const bounds = getRangeBounds(range, now)
   const currentAllOrders = []
