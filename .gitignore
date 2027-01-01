@@ -3,3 +3,4 @@ dist
 .env
 .env.local
 villamers-pos-hostinger.zip
+public/api/config.php

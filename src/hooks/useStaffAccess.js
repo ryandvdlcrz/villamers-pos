@@ -1,53 +1,21 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { useMemo } from 'react'
 
-// Checks that the signed-in user has a profile row with role 'owner' or 'cashier'.
+// Derives role access from the authenticated user returned by /api/auth.php
+// (which reads the active users row fresh from MySQL on every request).
 // status: 'checking' | 'granted' | 'denied' | 'error'
-export function useStaffAccess(userId) {
-  const [access, setAccess] = useState({
-    status: 'checking',
-    role: null,
-    fullName: null,
-    errorMessage: '',
-  })
-
-  useEffect(() => {
-    let cancelled = false
-    setAccess({ status: 'checking', role: null, fullName: null, errorMessage: '' })
-
-    supabase
-      .from('profiles')
-      .select('id, role, full_name')
-      .eq('id', userId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (cancelled) return
-        if (error) {
-          setAccess({
-            status: 'error',
-            role: null,
-            fullName: null,
-            errorMessage: error.message || '',
-          })
-          return
-        }
-        const role = data?.role
-        if (role === 'owner' || role === 'cashier') {
-          setAccess({
-            status: 'granted',
-            role,
-            fullName: data.full_name ?? null,
-            errorMessage: '',
-          })
-        } else {
-          setAccess({ status: 'denied', role: null, fullName: null, errorMessage: '' })
-        }
-      })
-
-    return () => {
-      cancelled = true
+export function useStaffAccess(user) {
+  return useMemo(() => {
+    if (!user) {
+      return { status: 'denied', role: null, fullName: null, errorMessage: '' }
     }
-  }, [userId])
-
-  return access
+    if (user.role === 'owner' || user.role === 'cashier') {
+      return {
+        status: 'granted',
+        role: user.role,
+        fullName: user.full_name ?? null,
+        errorMessage: '',
+      }
+    }
+    return { status: 'denied', role: null, fullName: null, errorMessage: '' }
+  }, [user])
 }

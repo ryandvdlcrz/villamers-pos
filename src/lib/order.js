@@ -76,17 +76,17 @@ export function buildCreateOrderArgs({
   }
 
   return {
-    p_order_type: orderType,
-    p_payment_method: paymentMethod,
-    p_items: items.map((item) => ({
+    order_type: orderType,
+    payment_method: paymentMethod,
+    items: items.map((item) => ({
       product_id: item.productId,
       variant_id: item.variantId || null,
       modifier_id: item.modifierId || null,
       quantity: item.quantity,
     })),
-    p_notes: trimmedNotes ? trimmedNotes : null,
-    p_amount_tendered: parsedTendered,
-    p_payment_reference: paymentMethod !== 'cash' && trimmedRef ? trimmedRef : null,
+    notes: trimmedNotes ? trimmedNotes : null,
+    amount_tendered: parsedTendered,
+    payment_reference: paymentMethod !== 'cash' && trimmedRef ? trimmedRef : null,
   }
 }
 

@@ -522,22 +522,3 @@ export function buildMovementsCsv(movements) {
 
   return '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows.map((r) => r.join(','))].join('\r\n')
 }
-
-export function isMissingInventorySchemaError(message) {
-  if (typeof message !== 'string') return false
-  const lower = message.toLowerCase()
-  const mentionsInventory =
-    lower.includes('inventory_items') ||
-    lower.includes('inventory_movements') ||
-    lower.includes('save_inventory_item') ||
-    lower.includes('record_inventory_movement') ||
-    lower.includes('set_inventory_item_active')
-  const isMissingCode =
-    lower.includes('pgrst205') ||
-    lower.includes('pgrst202') ||
-    lower.includes('does not exist') ||
-    lower.includes('schema cache') ||
-    lower.includes('could not find the table') ||
-    lower.includes('could not find the function')
-  return mentionsInventory && isMissingCode
-}

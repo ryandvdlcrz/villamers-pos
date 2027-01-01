@@ -19,9 +19,3 @@ export function resolvePortalAccess(portal, access) {
   }
   return access.role === 'cashier' ? 'pos' : 'owner_in_pos'
 }
-
-export function isMissingRoleColumnError(message) {
-  if (typeof message !== 'string') return false
-  const lower = message.toLowerCase()
-  return lower.includes('role') && (lower.includes('does not exist') || lower.includes('schema cache'))
-}

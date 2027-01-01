@@ -173,10 +173,10 @@ export default function InventoryPanel({
             Database Setup Required
           </span>
           <h2 className="mt-3 text-xl font-extrabold text-stone-900 sm:text-2xl">
-            Enable Inventory Tables in Supabase
+            Enable Inventory Tables in MySQL
           </h2>
           <p className="mt-2 text-sm text-stone-600">
-            Run <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs font-semibold text-stone-900">supabase/migrations/20260104_inventory.sql</code> in your Supabase SQL Editor to create the inventory catalog, stock movement ledger, and starter pizzeria ingredients.
+            Import <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs font-semibold text-stone-900">mysql/setup.sql</code> in Hostinger phpMyAdmin to create the inventory catalog, stock movement ledger, and starter pizzeria ingredients.
           </p>
           <button
             type="button"

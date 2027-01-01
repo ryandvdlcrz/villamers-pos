@@ -1,10 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { isConfigured, supabase } from './lib/supabase'
-import {
-  getPortalFromLocation,
-  isMissingRoleColumnError,
-  resolvePortalAccess,
-} from './lib/portal'
+import { signOut } from './lib/api'
+import { getPortalFromLocation, resolvePortalAccess } from './lib/portal'
 import { useSession } from './hooks/useSession'
 import { useStaffAccess } from './hooks/useStaffAccess'
 import Login from './components/Login'
@@ -12,8 +8,6 @@ import Notice from './components/Notice'
 import PosRegister from './components/PosRegister'
 
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'))
-
-const signOut = () => supabase.auth.signOut()
 
 function SignOutButton({ label = 'Sign out', variant = 'primary' }) {
   const cls =
@@ -62,7 +56,7 @@ function PortalHeader({ badgeLabel, isAdmin = false }) {
           onClick={signOut}
           className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-white/20 bg-white/5 px-3 py-2 text-xs font-medium text-stone-100 hover:bg-white/15 active:bg-white/20 sm:px-4 sm:text-sm"
         >
-          Sign out
+          {isAdmin ? 'Sign out' : 'Lock POS'}
         </button>
       </div>
     </header>
@@ -70,7 +64,7 @@ function PortalHeader({ badgeLabel, isAdmin = false }) {
 }
 
 function AuthenticatedApp({ session, portal, onNavigate }) {
-  const access = useStaffAccess(session.user.id)
+  const access = useStaffAccess(session.user)
   const view = resolvePortalAccess(portal, access)
 
   if (view === 'checking') {
@@ -78,16 +72,6 @@ function AuthenticatedApp({ session, portal, onNavigate }) {
   }
 
   if (view === 'error') {
-    if (isMissingRoleColumnError(access.errorMessage)) {
-      return (
-        <Notice
-          title="Database update required"
-          action={<div className="mt-5 flex justify-center"><SignOutButton /></div>}
-        >
-          Run <code>supabase/migrations/20260103_roles.sql</code> in your Supabase SQL Editor to enable separate owner and cashier roles, then refresh this page.
-        </Notice>
-      )
-    }
     return (
       <Notice
         title="Could not check access"
@@ -104,7 +88,7 @@ function AuthenticatedApp({ session, portal, onNavigate }) {
         title="No access"
         action={<div className="mt-5 flex justify-center"><SignOutButton /></div>}
       >
-        {session.user.email} is not assigned as a cashier or owner. Ask the owner to add this email in Supabase.
+        {session.user.email} is not assigned as a cashier or owner. Ask the owner to update this account.
       </Notice>
     )
   }
@@ -126,7 +110,10 @@ function AuthenticatedApp({ session, portal, onNavigate }) {
           </div>
         }
       >
-        Sales history and admin reports are restricted to Villamer's owners. Signed in as cashier ({session.user.email}).
+        Sales history and admin reports are restricted to Villamer's owners.{' '}
+        {session.user.email
+          ? `Signed in as cashier (${session.user.email}).`
+          : 'Signed in with Cashier PIN.'}
       </Notice>
     )
   }
@@ -177,9 +164,47 @@ function AuthenticatedApp({ session, portal, onNavigate }) {
 }
 
 function Session({ portal, onNavigate }) {
-  const session = useSession()
+  const { session, pinLength, serverError, reloadSession } = useSession()
+
   if (session === undefined) return <Notice title="Loading…" />
-  if (!session) return <Login portal={portal} />
+
+  if (serverError) {
+    const retryAction = (
+      <div className="mt-5 flex justify-center">
+        <button
+          type="button"
+          onClick={reloadSession}
+          className="min-h-11 cursor-pointer rounded-lg bg-brand-600 px-4 py-2 font-bold text-white hover:bg-brand-500 active:bg-brand-700"
+        >
+          Try again
+        </button>
+      </div>
+    )
+
+    if (serverError.code === 'CONFIG_MISSING') {
+      return (
+        <Notice title="MySQL config required" action={retryAction}>
+          On Hostinger, copy <code>api/config.example.php</code> to <code>api/config.php</code> inside <code>public_html/api/</code> and enter your MySQL database name, user, and password.
+        </Notice>
+      )
+    }
+
+    if (serverError.code === 'SCHEMA_MISSING') {
+      return (
+        <Notice title="Database setup required" action={retryAction}>
+          Import <code>mysql/setup.sql</code> into your Hostinger MySQL database using phpMyAdmin, then try again.
+        </Notice>
+      )
+    }
+
+    return (
+      <Notice title="Could not connect to server" action={retryAction}>
+        {serverError.message}
+      </Notice>
+    )
+  }
+
+  if (!session) return <Login portal={portal} pinLength={pinLength} onNavigate={onNavigate} />
   return <AuthenticatedApp session={session} portal={portal} onNavigate={onNavigate} />
 }
 
@@ -211,12 +236,5 @@ export default function App() {
     setPortal(getPortalFromLocation())
   }, [])
 
-  if (!isConfigured) {
-    return (
-      <Notice title="Supabase is not connected">
-        Copy <code>.env.example</code> to <code>.env</code>, fill in your Supabase URL and key, then restart the dev server.
-      </Notice>
-    )
-  }
   return <Session portal={portal} onNavigate={navigateTo} />
 }

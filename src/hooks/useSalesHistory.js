@@ -1,43 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { fetchOrders, setOrderStatus } from '../lib/api'
 import { getRangeBounds } from '../lib/sales'
 
-const PAGE_SIZE = 1000
-const MAX_PAGES = 20
-
-const ORDER_SELECT =
-  'id, ticket_number, business_date, status, order_type, payment_method, ' +
-  'total_amount, amount_tendered, change_amount, payment_reference, notes, created_at, ' +
-  'order_items(id, product_name, variant_name, selected_modifier, unit_price, quantity, subtotal)'
-
-async function fetchOrdersPaginated(buildQuery, isStale) {
-  const collected = []
-  let fetchError = null
-
-  try {
-    for (let page = 0; page < MAX_PAGES; page += 1) {
-      const from = page * PAGE_SIZE
-      const to = from + PAGE_SIZE - 1
-      const { data, error: queryError } = await buildQuery(ORDER_SELECT).range(from, to)
-
-      if (isStale()) return { aborted: true, orders: [], error: null }
-
-      if (queryError) {
-        fetchError = queryError.message || 'Could not load sales history.'
-        break
-      }
-
-      const rows = data ?? []
-      collected.push(...rows)
-      if (rows.length < PAGE_SIZE) break
-    }
-  } catch {
-    if (isStale()) return { aborted: true, orders: [], error: null }
-    fetchError = 'Network error while loading sales history.'
-  }
-
-  return { aborted: false, orders: collected, error: fetchError }
-}
+const SALES_POLL_MS = 8000
 
 export function useSalesHistory(range) {
   const [orders, setOrders] = useState([])
@@ -60,23 +25,15 @@ export function useSalesHistory(range) {
     }
 
     const { queryStartDateKey } = getRangeBounds(range)
-    const result = await fetchOrdersPaginated(
-      (selectCols) =>
-        supabase
-          .from('orders')
-          .select(selectCols)
-          .gte('business_date', queryStartDateKey)
-          .order('created_at', { ascending: false }),
-      () => seq !== requestSeqRef.current
-    )
+    const { data, error: fetchError } = await fetchOrders({ from: queryStartDateKey })
 
-    if (result.aborted) return
+    if (seq !== requestSeqRef.current) return
 
-    if (result.error) {
-      setError(result.error)
+    if (fetchError) {
+      setError(fetchError)
     } else {
       setError(null)
-      setOrders(result.orders)
+      setOrders(data ?? [])
       setLastUpdated(new Date())
       hasLoadedRef.current = true
     }
@@ -90,38 +47,36 @@ export function useSalesHistory(range) {
   }, [load])
 
   useEffect(() => {
-    let debounceTimer = null
-
-    const scheduleReload = () => {
-      if (debounceTimer) clearTimeout(debounceTimer)
-      debounceTimer = setTimeout(() => {
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
         load({ silent: true })
-      }, 350)
+      }
+    }, SALES_POLL_MS)
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        load({ silent: true })
+      }
+    }
+    const handleOnline = () => {
+      load({ silent: true })
     }
 
-    const channel = supabase
-      .channel(`admin-sales-${range}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'orders' },
-        scheduleReload
-      )
-      .subscribe()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('online', handleOnline)
 
     return () => {
-      if (debounceTimer) clearTimeout(debounceTimer)
-      supabase.removeChannel(channel)
+      clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('online', handleOnline)
     }
-  }, [load, range])
+  }, [load])
 
   const cancelOrder = useCallback(
     async (orderId) => {
-      const { error: rpcError } = await supabase.rpc('set_order_status', {
-        p_order_id: orderId,
-        p_status: 'cancelled',
-      })
-      if (rpcError) {
-        return { error: rpcError.message || 'Could not cancel order.' }
+      const { error: cancelError } = await setOrderStatus(orderId, 'cancelled')
+      if (cancelError) {
+        return { error: cancelError }
       }
       await load({ silent: true })
       return { error: null }
@@ -160,23 +115,15 @@ export function useDaySalesHistory(dateKey) {
 
     if (!silent) setLoading(true)
 
-    const result = await fetchOrdersPaginated(
-      (selectCols) =>
-        supabase
-          .from('orders')
-          .select(selectCols)
-          .eq('business_date', dateKey)
-          .order('created_at', { ascending: false }),
-      () => seq !== requestSeqRef.current
-    )
+    const { data, error: fetchError } = await fetchOrders({ date: dateKey })
 
-    if (result.aborted) return
+    if (seq !== requestSeqRef.current) return
 
-    if (result.error) {
-      setError(result.error)
+    if (fetchError) {
+      setError(fetchError)
     } else {
       setError(null)
-      setOrders(result.orders)
+      setOrders(data ?? [])
     }
 
     setLoading(false)
@@ -188,29 +135,31 @@ export function useDaySalesHistory(dateKey) {
 
   useEffect(() => {
     if (!isValidDate) return undefined
-    let debounceTimer = null
 
-    const scheduleReload = () => {
-      if (debounceTimer) clearTimeout(debounceTimer)
-      debounceTimer = setTimeout(() => {
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
         load({ silent: true })
-      }, 350)
+      }
+    }, SALES_POLL_MS)
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        load({ silent: true })
+      }
+    }
+    const handleOnline = () => {
+      load({ silent: true })
     }
 
-    const channel = supabase
-      .channel(`admin-sales-day-${dateKey}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'orders' },
-        scheduleReload
-      )
-      .subscribe()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('online', handleOnline)
 
     return () => {
-      if (debounceTimer) clearTimeout(debounceTimer)
-      supabase.removeChannel(channel)
+      clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('online', handleOnline)
     }
-  }, [dateKey, isValidDate, load])
+  }, [isValidDate, load])
 
   return {
     orders,

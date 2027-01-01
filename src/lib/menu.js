@@ -215,17 +215,3 @@ export function validateMenuItemPayload({
     },
   }
 }
-
-export function isMissingMenuRpcError(err) {
-  if (!err) return false
-  if (err.code === 'PGRST202' || err.code === '42883') return true
-  const msg = String(err.message || '').toLowerCase()
-  const mentionsRpc =
-    msg.includes('save_menu_item') ||
-    msg.includes('set_menu_items_availability') ||
-    msg.includes('delete_menu_item')
-  return (
-    mentionsRpc &&
-    (msg.includes('could not find') || msg.includes('does not exist') || msg.includes('schema cache'))
-  )
-}

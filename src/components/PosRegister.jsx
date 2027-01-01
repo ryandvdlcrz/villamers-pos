@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { createOrder } from '../lib/api'
 import { peso } from '../lib/format'
 import { buildCreateOrderArgs, ORDER_TYPE_LABEL } from '../lib/order'
 import { useMenu } from '../hooks/useMenu'
@@ -182,13 +182,13 @@ export default function PosRegister() {
 
     const snapshotItems = items.map((item) => ({ ...item }))
     const snapshotOrderType = orderType
-    const snapshotNotes = args.p_notes
-    const snapshotReference = args.p_payment_reference
+    const snapshotNotes = args.notes
+    const snapshotReference = args.payment_reference
 
     try {
-      const { data, error: rpcError } = await supabase.rpc('create_order', args)
-      if (rpcError) {
-        const message = rpcError.message || 'Could not place order. Please try again.'
+      const { data, error: apiError } = await createOrder(args)
+      if (apiError) {
+        const message = apiError || 'Could not place order. Please try again.'
         setCheckoutError(message)
         if (/unavailable|not found|required/i.test(message)) {
           reload()

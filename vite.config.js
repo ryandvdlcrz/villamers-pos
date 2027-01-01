@@ -3,7 +3,19 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const apiProxyTarget = process.env.VITE_API_PROXY_TARGET
+
 export default defineConfig({
+  server: apiProxyTarget
+    ? {
+        proxy: {
+          '/api': {
+            target: apiProxyTarget,
+            changeOrigin: true,
+          },
+        },
+      }
+    : undefined,
   plugins: [
     react(),
     tailwindcss(),
@@ -11,6 +23,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.ico'],
+      workbox: {
+        navigateFallbackDenylist: [/^\/api\//],
+      },
       manifest: {
         name: "Villamer's Pizzeria POS",
         short_name: 'Villamer POS',

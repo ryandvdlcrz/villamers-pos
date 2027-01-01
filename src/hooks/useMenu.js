@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { fetchMenu } from '../lib/api'
 
-const MENU_SELECT =
-  'id, name, category, base_price, description, is_available, ' +
-  'product_variants(id, variant_name, price), ' +
-  'product_modifiers(id, modifier_name)'
+const MENU_POLL_MS = 6000
 
-export function useMenu({ channelName = 'pos-menu-live' } = {}) {
+export function useMenu() {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -29,28 +26,25 @@ export function useMenu({ channelName = 'pos-menu-live' } = {}) {
     }
 
     try {
-      const { data, error: queryError } = await supabase
-        .from('products')
-        .select(MENU_SELECT)
-        .order('category')
-        .order('base_price')
-        .order('price', { referencedTable: 'product_variants' })
-        .order('modifier_name', { referencedTable: 'product_modifiers' })
+      const { data, error: queryError } = await fetchMenu()
 
       if (seq !== requestSeqRef.current) return
 
       if (queryError) {
-        setError(queryError.message || 'Could not load menu.')
+        setError(queryError)
+        setRealtimeStatus('reconnecting')
       } else {
         setError(null)
         setProducts(data ?? [])
         setLastUpdated(new Date())
+        setRealtimeStatus('live')
         hasLoadedRef.current = true
         setHasLoaded(true)
       }
     } catch {
       if (seq !== requestSeqRef.current) return
       setError('Network error while loading menu.')
+      setRealtimeStatus('reconnecting')
     } finally {
       if (seq === requestSeqRef.current) {
         setLoading(false)
@@ -64,39 +58,11 @@ export function useMenu({ channelName = 'pos-menu-live' } = {}) {
   }, [load])
 
   useEffect(() => {
-    let debounceTimer = null
-    const scheduleReload = () => {
-      if (debounceTimer) clearTimeout(debounceTimer)
-      debounceTimer = setTimeout(() => {
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
         load({ silent: true })
-      }, 180)
-    }
-
-    setRealtimeStatus('connecting')
-    const channel = supabase
-      .channel(channelName)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'products' },
-        scheduleReload
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'product_variants' },
-        scheduleReload
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'product_modifiers' },
-        scheduleReload
-      )
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          setRealtimeStatus('live')
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          setRealtimeStatus('reconnecting')
-        }
-      })
+      }
+    }, MENU_POLL_MS)
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
@@ -111,12 +77,11 @@ export function useMenu({ channelName = 'pos-menu-live' } = {}) {
     window.addEventListener('online', handleOnline)
 
     return () => {
-      if (debounceTimer) clearTimeout(debounceTimer)
+      clearInterval(intervalId)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('online', handleOnline)
-      supabase.removeChannel(channel)
     }
-  }, [channelName, load])
+  }, [load])
 
   return {
     products,

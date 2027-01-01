@@ -1,20 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { supabase } from '../lib/supabase'
-import { isMissingInventorySchemaError } from '../lib/inventory'
+import {
+  fetchInventory,
+  recordInventoryMovement,
+  saveInventoryItem,
+  setInventoryItemActive,
+} from '../lib/api'
 
-const ITEM_SELECT =
-  'id, name, category, unit, current_stock, min_stock, par_stock, last_unit_cost, default_supplier, notes, is_active, created_at, updated_at'
-
-const MOVEMENT_SELECT =
-  'id, item_id, movement_type, quantity_delta, quantity_before, quantity_after, unit_cost, total_cost, supplier, reason, expiry_date, notes, business_date, created_at, inventory_items(name, unit, category)'
-
-const MOVEMENT_LIMIT = 500
-
-function isMissingSchemaResponse(err) {
-  if (!err) return false
-  if (err.code === 'PGRST205' || err.code === '42P01') return true
-  return isMissingInventorySchemaError(err.message || '')
-}
+const INVENTORY_POLL_MS = 10000
 
 export function useInventory() {
   const [items, setItems] = useState([])
@@ -39,36 +31,25 @@ export function useInventory() {
     }
 
     try {
-      const [itemsRes, movementsRes] = await Promise.all([
-        supabase
-          .from('inventory_items')
-          .select(ITEM_SELECT)
-          .order('name', { ascending: true }),
-        supabase
-          .from('inventory_movements')
-          .select(MOVEMENT_SELECT)
-          .order('created_at', { ascending: false })
-          .limit(MOVEMENT_LIMIT),
-      ])
+      const { data, error: queryError, code } = await fetchInventory()
 
       if (seq !== requestSeqRef.current) return
 
-      const queryError = itemsRes.error || movementsRes.error
       if (queryError) {
-        if (isMissingSchemaResponse(queryError)) {
+        if (code === 'SCHEMA_MISSING') {
           setMissingSchema(true)
           setError(null)
           setItems([])
           setMovements([])
         } else {
           setMissingSchema(false)
-          setError(queryError.message || 'Could not load inventory.')
+          setError(queryError)
         }
       } else {
         setMissingSchema(false)
         setError(null)
-        setItems(itemsRes.data ?? [])
-        setMovements(movementsRes.data ?? [])
+        setItems(data?.items ?? [])
+        setMovements(data?.movements ?? [])
         setLastUpdated(new Date())
         hasLoadedRef.current = true
       }
@@ -90,31 +71,28 @@ export function useInventory() {
   useEffect(() => {
     if (missingSchema) return undefined
 
-    let debounceTimer = null
-    const scheduleReload = () => {
-      if (debounceTimer) clearTimeout(debounceTimer)
-      debounceTimer = setTimeout(() => {
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
         load({ silent: true })
-      }, 350)
+      }
+    }, INVENTORY_POLL_MS)
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        load({ silent: true })
+      }
+    }
+    const handleOnline = () => {
+      load({ silent: true })
     }
 
-    const channel = supabase
-      .channel('admin-inventory')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'inventory_items' },
-        scheduleReload
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'inventory_movements' },
-        scheduleReload
-      )
-      .subscribe()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('online', handleOnline)
 
     return () => {
-      if (debounceTimer) clearTimeout(debounceTimer)
-      supabase.removeChannel(channel)
+      clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('online', handleOnline)
     }
   }, [load, missingSchema])
 
@@ -131,24 +109,24 @@ export function useInventory() {
       initialStock = 0,
       initialTotalCost = null,
     }) => {
-      const { data, error: rpcError } = await supabase.rpc('save_inventory_item', {
-        p_id: id || null,
-        p_name: name,
-        p_category: category,
-        p_unit: unit,
-        p_min_stock: Number(minStock ?? 0),
-        p_par_stock: parStock === '' || parStock == null ? null : Number(parStock),
-        p_default_supplier: defaultSupplier?.trim() || null,
-        p_notes: notes?.trim() || null,
-        p_initial_stock: id ? 0 : Number(initialStock ?? 0),
-        p_initial_total_cost:
+      const { data, error: saveError } = await saveInventoryItem({
+        id: id || null,
+        name,
+        category,
+        unit,
+        min_stock: Number(minStock ?? 0),
+        par_stock: parStock === '' || parStock == null ? null : Number(parStock),
+        default_supplier: defaultSupplier?.trim() || null,
+        notes: notes?.trim() || null,
+        initial_stock: id ? 0 : Number(initialStock ?? 0),
+        initial_total_cost:
           id || initialTotalCost === '' || initialTotalCost == null
             ? null
             : Number(initialTotalCost),
       })
 
-      if (rpcError) {
-        return { data: null, error: rpcError.message || 'Could not save inventory item.' }
+      if (saveError) {
+        return { data: null, error: saveError }
       }
 
       await load({ silent: true })
@@ -159,13 +137,10 @@ export function useInventory() {
 
   const setItemActive = useCallback(
     async (itemId, isActive) => {
-      const { data, error: rpcError } = await supabase.rpc('set_inventory_item_active', {
-        p_item_id: itemId,
-        p_is_active: Boolean(isActive),
-      })
+      const { data, error: updateError } = await setInventoryItemActive(itemId, Boolean(isActive))
 
-      if (rpcError) {
-        return { data: null, error: rpcError.message || 'Could not update item status.' }
+      if (updateError) {
+        return { data: null, error: updateError }
       }
 
       await load({ silent: true })
@@ -185,19 +160,19 @@ export function useInventory() {
       expiryDate = null,
       notes = null,
     }) => {
-      const { data, error: rpcError } = await supabase.rpc('record_inventory_movement', {
-        p_item_id: itemId,
-        p_movement_type: movementType,
-        p_quantity_delta: Number(quantityDelta),
-        p_total_cost: totalCost === '' || totalCost == null ? null : Number(totalCost),
-        p_supplier: supplier?.trim() || null,
-        p_reason: reason?.trim() || null,
-        p_expiry_date: expiryDate?.trim() || null,
-        p_notes: notes?.trim() || null,
+      const { data, error: moveError } = await recordInventoryMovement({
+        item_id: itemId,
+        movement_type: movementType,
+        quantity_delta: Number(quantityDelta),
+        total_cost: totalCost === '' || totalCost == null ? null : Number(totalCost),
+        supplier: supplier?.trim() || null,
+        reason: reason?.trim() || null,
+        expiry_date: expiryDate?.trim() || null,
+        notes: notes?.trim() || null,
       })
 
-      if (rpcError) {
-        return { data: null, error: rpcError.message || 'Could not record stock movement.' }
+      if (moveError) {
+        return { data: null, error: moveError }
       }
 
       await load({ silent: true })

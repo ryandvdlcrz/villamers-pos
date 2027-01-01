@@ -20,7 +20,6 @@ export default function MenuManagerPanel({
     loading,
     error,
     realtimeStatus,
-    needsMigration,
     togglingIds,
     bulkBusy,
     reload,
@@ -145,16 +144,6 @@ export default function MenuManagerPanel({
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 lg:min-h-0 lg:overflow-hidden lg:pb-3.5">
-      {needsMigration && (
-        <div className="shrink-0 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900 sm:text-sm">
-          Run{' '}
-          <code className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold">
-            supabase/migrations/20260105_menu_management.sql
-          </code>{' '}
-          in your Supabase SQL Editor to enable instant Realtime POS sync and transactional menu updates.
-        </div>
-      )}
-
       {error && (
         <div
           role="alert"

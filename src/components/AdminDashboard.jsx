@@ -7,6 +7,7 @@ import { buildSalesAnalytics, SALES_RANGES } from '../lib/sales'
 import { useInventory } from '../hooks/useInventory'
 import { useMenuManager } from '../hooks/useMenuManager'
 import { useSalesHistory, useDaySalesHistory } from '../hooks/useSalesHistory'
+import CashierPinModal from './CashierPinModal'
 import InventoryItemModal from './InventoryItemModal'
 import InventoryPanel from './InventoryPanel'
 import MenuItemModal from './MenuItemModal'
@@ -76,6 +77,7 @@ export default function AdminDashboard() {
     itemId: '',
   })
   const [menuModalState, setMenuModalState] = useState({ open: false, product: null })
+  const [pinModalOpen, setPinModalOpen] = useState(false)
 
   const { orders, loading, refreshing, error, lastUpdated, reload, cancelOrder } =
     useSalesHistory(range)
@@ -313,6 +315,28 @@ export default function AdminDashboard() {
               </select>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => setPinModalOpen(true)}
+            aria-label="Cashier PIN settings"
+            title="Cashier PIN settings"
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 shadow-xs hover:bg-stone-50 active:bg-stone-100 sm:text-sm"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="h-4 w-4 shrink-0"
+            >
+              <path
+                fillRule="evenodd"
+                d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
+                clipRule="evenodd"
+              />
+            </svg>
+            <span className="hidden sm:inline">Cashier PIN</span>
+          </button>
 
           <button
             type="button"
@@ -600,6 +624,11 @@ export default function AdminDashboard() {
         onClose={() => setMenuModalState({ open: false, product: null })}
         onSave={menuAdmin.saveProduct}
         onDelete={menuAdmin.deleteProduct}
+      />
+
+      <CashierPinModal
+        open={pinModalOpen}
+        onClose={() => setPinModalOpen(false)}
       />
     </div>
   )

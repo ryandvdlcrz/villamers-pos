@@ -1,34 +1,34 @@
 # Villamer's Pizzeria POS
 
-React + Vite + Tailwind + Supabase. Installable as a PWA on tablets.
-Needs Node 22.12 or newer.
+React + Vite + Tailwind + PHP 8 + MySQL/MariaDB (Hostinger-ready). Installable as a PWA on tablets.
+Needs Node 22.12+ to build the frontend, and PHP 8.0+ with PDO MySQL on Hostinger.
 
 ## Portals & Roles
 
-- **`/` — Cashier POS Register**: Restricted to cashier accounts (`public.cashier_emails`, `role = 'cashier'`). Cashiers can take orders and view the menu, and cannot view sales history, trend graphs, or admin routes.
-- **`/admin` — Owner Admin Portal**: Restricted to owner accounts (`public.owner_emails`, `role = 'owner'`). Shows live sales history, up/down sales trend graphs, item/payment breakdowns, CSV export, order cancellation, the **Menu** tab (`/admin/menu` — add/edit menu items, prices, sizes, flavors, and 1-tap Sold Out toggles synced live to the cashier register via Supabase Realtime), and the **Inventory** tab (`/admin/inventory` — ingredient/supply catalog, stock-in, waste logging, stock adjustments, low-stock alerts, and movement audit history).
+- **`/` — Cashier POS Register**: Unlocked with a fast numeric **Cashier PIN** (default `0000`, changeable by the Owner in `/admin` → **Cashier PIN**). Uses persistent MySQL-backed 30-day sessions so tablets stay unlocked during busy shifts. Cashiers can take orders and view the menu, and cannot view sales history, trend graphs, or admin routes.
+- **`/admin` — Owner Admin Portal**: Restricted to `owner` accounts. Shows sales history, trend graphs, item/payment breakdowns, CSV export, order cancellation, the **Menu** tab (`/admin/menu` — add/edit menu items, prices, sizes, flavors, and 1-tap Sold Out toggles synced to the cashier register via automatic polling), and the **Inventory** tab (`/admin/inventory` — ingredient/supply catalog, stock-in, waste logging, stock adjustments, low-stock alerts, and movement audit history).
 
-## Run it
+## Build Locally
 
 1. `npm install`
-2. Copy `.env.example` to `.env` and fill in the two values from
-   Supabase dashboard > Project Settings > API Keys (project URL and publishable key).
-3. `npm run dev`, then open `/` for the cashier register or `/admin` for the owner dashboard.
+2. `npm run build` — outputs the frontend plus the PHP API (`dist/api/`) and `.htaccess` files ready to upload to Hostinger's `public_html/`.
 
-## Database
+## Deploy on Hostinger (PHP + MySQL)
 
-`supabase/migrations/` holds the schema, backend, role separation (`20260103_roles.sql`), inventory (`20260104_inventory.sql`), and menu management + Realtime sync (`20260105_menu_management.sql`), in order. `supabase/seed.sql` is the menu.
-For a brand-new Supabase project, paste `supabase/setup_all.sql` into the SQL Editor once
-(edit the owner email in Part 2 and cashier email in Part 3, see "EDIT THIS LINE").
-For an existing database that already ran `20260102_backend.sql`, run `supabase/migrations/20260103_roles.sql`, `supabase/migrations/20260104_inventory.sql`, and `supabase/migrations/20260105_menu_management.sql`, add cashier email(s) to `public.cashier_emails`, and create their confirmed users in Supabase Authentication > Users.
+1. **Create a MySQL Database** in Hostinger **hPanel → Databases → Management**. Note the database name, username, and password.
+2. **Import the schema & starter seed**: Open **phpMyAdmin** for that database and import [`mysql/setup.sql`](mysql/setup.sql). This creates all tables and seeds the 10 menu items (with sizes/flavors) and 17 starter inventory items.
+3. **Upload the built site**: Upload everything inside `dist/` (or extract `villamers-pos-hostinger.zip`) into `public_html/`. Make sure hidden `.htaccess` files in both `public_html/` and `public_html/api/` are included.
+4. **Configure database credentials**: Inside `public_html/api/`, copy `config.example.php` to `config.php` and fill in your Hostinger MySQL `db_name`, `db_user`, and `db_pass`.
+5. **Create Owner account**:
+   - Temporarily set `'setup_secret' => 'a-long-random-password'` in `public_html/api/config.php`.
+   - Open `https://yourdomain.com/api/setup.php` in your browser, unlock it with that secret, and add your **Owner** account. (Cashiers unlock `/` using the Cashier PIN — default `0000` — which the owner can change anytime inside `/admin` → **Cashier PIN**.)
+   - Immediately clear `'setup_secret' => ''` in `public_html/api/config.php` (or delete `public_html/api/setup.php`) once done.
 
-## Handoff to the owner
+## Live Sync Note
 
-- Same project transferred to the owner's organization: keep `.env` as is, then swap the owner
-  email in `owner_emails` (cleanup steps are at the bottom of the backend migration) and manage cashier accounts in `cashier_emails`.
-- New project on the owner's account: run `setup_all.sql` there and change the two values in `.env`.
+Hostinger shared hosting does not run persistent WebSocket servers, so live updates poll automatically while tabs are visible (menu every 6s, sales every 8s, inventory every 10s) and refresh immediately on tab focus and after every save.
 
 ## Status
 
-Done: login, owner/cashier role separation (RLS + separate `/admin` and `/` portals), menu loading & live POS Realtime sync, `/admin/menu` Menu & Sold-Out Manager (add/edit items, prices, sizes, flavors, 1-tap & bulk Sold Out toggles), order entry, owner sales history & trend graph, Phase 1 inventory system (catalog, stock-in, waste/adjustment ledger, low-stock alerts), PWA setup.
+Done: Hostinger PHP 8 + MySQL/MariaDB backend (sessions, `password_hash`, role checks, transactional order/menu/inventory APIs), login, owner/cashier role separation (`/` and `/admin`), menu loading & polling sync, `/admin/menu` Menu & Sold-Out Manager, order entry, owner sales history & trend graph, Phase 1 inventory system, PWA setup.
 Next: kitchen screen, receipt printing.
