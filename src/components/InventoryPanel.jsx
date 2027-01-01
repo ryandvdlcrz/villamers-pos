@@ -216,7 +216,7 @@ export default function InventoryPanel({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 lg:min-h-0 lg:pb-3.5">
+    <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 bento:min-h-0 bento:pb-3.5">
       {error && (
         <div
           role="alert"
@@ -227,7 +227,7 @@ export default function InventoryPanel({
       )}
 
       {/* Row 1: 4 Compact KPI Cards */}
-      <div className="grid shrink-0 grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3">
+      <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         <div className="rounded-2xl border border-stone-200/90 bg-white p-3 shadow-xs sm:p-3.5">
           <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
             Active Items
@@ -422,9 +422,9 @@ export default function InventoryPanel({
       )}
 
       {/* Row 2: 12-Column Split (Catalog + Movement History) */}
-      <div className="grid grid-cols-1 gap-3 sm:gap-3.5 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-3 sm:gap-3.5 xl:grid-cols-12 bento:min-h-0 bento:flex-1">
         {/* Left 7 columns: Stock Catalog */}
-        <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-xs lg:col-span-7">
+        <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-xs xl:col-span-7">
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 px-3.5 py-3 sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               <h2 className="text-base font-bold text-stone-900">Stock Catalog</h2>
@@ -577,7 +577,7 @@ export default function InventoryPanel({
               ) : null}
             </div>
           ) : (
-            <ul className="max-h-[520px] flex-1 divide-y divide-stone-100 overflow-y-auto lg:max-h-none lg:min-h-0">
+            <ul className="max-h-[520px] flex-1 divide-y divide-stone-100 overflow-y-auto bento:max-h-none bento:min-h-0">
               {filteredItems.map((item) => {
                 const isArchived = item.is_active === false
                 const status = getStockStatus(item)
@@ -744,7 +744,7 @@ export default function InventoryPanel({
         </section>
 
         {/* Right 5 columns: Immutable Movement History */}
-        <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-xs lg:col-span-5">
+        <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-xs xl:col-span-5">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-200/80 px-3.5 py-3 sm:px-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -843,7 +843,7 @@ export default function InventoryPanel({
               )}
             </div>
           ) : (
-            <ul className="max-h-[420px] flex-1 divide-y divide-stone-100 overflow-y-auto lg:max-h-none lg:min-h-0">
+            <ul className="max-h-[420px] flex-1 divide-y divide-stone-100 overflow-y-auto bento:max-h-none bento:min-h-0">
               {pageMovements.map((mov) => {
                 const itemName =
                   mov.inventory_items?.name ?? itemsById[mov.item_id]?.name ?? 'Unknown Item'

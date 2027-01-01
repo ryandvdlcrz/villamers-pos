@@ -7,6 +7,7 @@ import { buildSalesAnalytics, SALES_RANGES } from '../lib/sales'
 import { useInventory } from '../hooks/useInventory'
 import { useMenuManager } from '../hooks/useMenuManager'
 import { useSalesHistory, useDaySalesHistory } from '../hooks/useSalesHistory'
+import AdminSidebar, { AdminBottomNav } from './AdminSidebar'
 import CashierPinModal from './CashierPinModal'
 import InventoryItemModal from './InventoryItemModal'
 import InventoryPanel from './InventoryPanel'
@@ -78,6 +79,26 @@ export default function AdminDashboard() {
   })
   const [menuModalState, setMenuModalState] = useState({ open: false, product: null })
   const [pinModalOpen, setPinModalOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('villamers_admin_sidebar_collapsed') === '1'
+    } catch {
+      return false
+    }
+  })
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+
+  function toggleSidebarCollapsed() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem('villamers_admin_sidebar_collapsed', next ? '1' : '0')
+      } catch {
+        // Ignore storage errors (e.g. private mode)
+      }
+      return next
+    })
+  }
 
   const { orders, loading, refreshing, error, lastUpdated, reload, cancelOrder } =
     useSalesHistory(range)
@@ -165,78 +186,61 @@ export default function AdminDashboard() {
         ? inventory.lastUpdated
         : lastUpdated
 
-  return (
-    <div
-      className={`flex h-full min-h-0 flex-col overflow-y-auto ${
-        section === 'sales' ? 'bento:overflow-hidden' : 'lg:overflow-hidden'
-      }`}
-    >
-      {/* Compact dashboard header bar with Sales / Inventory switcher */}
-      <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-stone-200/80 bg-canvas/95 px-3 py-2.5 backdrop-blur-sm sm:px-5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          <div
-            role="tablist"
-            aria-label="Admin sections"
-            className="inline-flex rounded-xl border border-stone-300 bg-white p-0.5 shadow-xs"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === 'sales'}
-              onClick={() => switchSection('sales')}
-              className={`min-h-9 cursor-pointer rounded-lg px-3 py-1 text-xs font-extrabold transition-colors sm:text-sm ${
-                section === 'sales'
-                  ? 'bg-ink text-white shadow-xs'
-                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
-              }`}
-            >
-              Sales
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === 'menu'}
-              onClick={() => switchSection('menu')}
-              className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-extrabold transition-colors sm:text-sm ${
-                section === 'menu'
-                  ? 'bg-ink text-white shadow-xs'
-                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
-              }`}
-            >
-              <span>Menu</span>
-              {menuSummary.soldOutCount > 0 && (
-                <span className="inline-flex items-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white tabular-nums">
-                  {menuSummary.soldOutCount}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === 'inventory'}
-              onClick={() => switchSection('inventory')}
-              className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-extrabold transition-colors sm:text-sm ${
-                section === 'inventory'
-                  ? 'bg-ink text-white shadow-xs'
-                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
-              }`}
-            >
-              <span>Inventory</span>
-              {!inventory.missingSchema && inventorySummary.alertCount > 0 && (
-                <span
-                  className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
-                    inventorySummary.outCount > 0
-                      ? 'bg-red-600 text-white'
-                      : 'bg-amber-400 text-stone-950'
-                  }`}
-                >
-                  {inventorySummary.alertCount}
-                </span>
-              )}
-            </button>
-          </div>
+  const inventoryAlertCount = !inventory.missingSchema ? inventorySummary.alertCount : 0
+  const inventoryOutCount = !inventory.missingSchema ? inventorySummary.outCount : 0
+  const hasNavAlert = menuSummary.soldOutCount > 0 || inventoryAlertCount > 0
+  const hasUrgentNavAlert = menuSummary.soldOutCount > 0 || inventoryOutCount > 0
 
-          <h1 className="hidden truncate text-base font-extrabold text-stone-900 sm:block sm:text-lg">
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden md:flex-row">
+      <AdminSidebar
+        section={section}
+        onSelectSection={switchSection}
+        menuSoldOutCount={menuSummary.soldOutCount}
+        inventoryAlertCount={inventoryAlertCount}
+        inventoryOutCount={inventoryOutCount}
+        onOpenCashierPin={() => setPinModalOpen(true)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapsed}
+        mobileOpen={mobileSidebarOpen}
+        onOpenMobile={() => setMobileSidebarOpen(true)}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+      />
+
+      <div className="flex min-w-0 flex-1 min-h-0 flex-col overflow-y-auto bento:overflow-hidden">
+      {/* Compact dashboard header bar */}
+      <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 bg-canvas/95 px-3 py-2.5 backdrop-blur-sm sm:gap-2.5 sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-initial sm:gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={mobileSidebarOpen}
+            className="relative flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-white text-stone-700 shadow-xs hover:bg-stone-50 active:bg-stone-100 md:hidden"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              className="h-5 w-5"
+            >
+              <path d="M3.5 5.5h13" />
+              <path d="M3.5 10h13" />
+              <path d="M3.5 14.5h13" />
+            </svg>
+            {hasNavAlert && (
+              <span
+                className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ring-2 ring-white ${
+                  hasUrgentNavAlert ? 'bg-red-600' : 'bg-amber-400'
+                }`}
+              />
+            )}
+          </button>
+
+          <h1 className="truncate text-base font-extrabold text-stone-900 sm:text-lg">
             {section === 'menu'
               ? 'Menu & Sold-Out Manager'
               : section === 'inventory'
@@ -244,7 +248,7 @@ export default function AdminDashboard() {
                 : 'Sales Overview'}
           </h1>
 
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 sm:px-2.5">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             <span>Live</span>
             {activeLastUpdated && (
@@ -255,12 +259,12 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
           {section === 'menu' ? (
             <button
               type="button"
               onClick={() => setMenuModalState({ open: true, product: null })}
-              className="min-h-10 cursor-pointer rounded-xl bg-brand-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-brand-500 active:bg-brand-700 sm:text-sm"
+              className="min-h-10 cursor-pointer rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-brand-500 active:bg-brand-700 sm:px-3.5 sm:text-sm"
             >
               + Add Menu Item
             </button>
@@ -273,7 +277,7 @@ export default function AdminDashboard() {
                   onClick={() =>
                     setMovementModalState({ open: true, mode: 'stock_in', itemId: '' })
                   }
-                  className="min-h-10 cursor-pointer rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-brand-500 active:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                  className="min-h-10 cursor-pointer rounded-xl bg-brand-600 px-2.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-brand-500 active:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-sm"
                 >
                   + Stock In
                 </button>
@@ -283,7 +287,7 @@ export default function AdminDashboard() {
                   onClick={() =>
                     setMovementModalState({ open: true, mode: 'waste', itemId: '' })
                   }
-                  className="min-h-10 cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-stone-800 shadow-xs hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                  className="min-h-10 cursor-pointer rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-bold text-stone-800 shadow-xs hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-sm"
                 >
                   Log Waste
                 </button>
@@ -305,7 +309,7 @@ export default function AdminDashboard() {
                 id="sales-range-select"
                 value={range}
                 onChange={(e) => setRange(e.target.value)}
-                className="min-h-10 cursor-pointer rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-bold text-stone-900 shadow-xs hover:border-stone-400"
+                className="min-h-10 cursor-pointer rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-bold text-stone-900 shadow-xs hover:border-stone-400 sm:px-3 sm:text-sm"
               >
                 {SALES_RANGES.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -318,28 +322,6 @@ export default function AdminDashboard() {
 
           <button
             type="button"
-            onClick={() => setPinModalOpen(true)}
-            aria-label="Cashier PIN settings"
-            title="Cashier PIN settings"
-            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 shadow-xs hover:bg-stone-50 active:bg-stone-100 sm:text-sm"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              className="h-4 w-4 shrink-0"
-            >
-              <path
-                fillRule="evenodd"
-                d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <span className="hidden sm:inline">Cashier PIN</span>
-          </button>
-
-          <button
-            type="button"
             onClick={handleRefresh}
             disabled={isBusyRefreshing}
             aria-label={
@@ -348,7 +330,7 @@ export default function AdminDashboard() {
                 : `Refresh ${section}`
             }
             title={`Refresh ${section}`}
-            className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 shadow-xs hover:bg-stone-50 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 shadow-xs hover:bg-stone-50 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-sm"
           >
             <svg
               aria-hidden="true"
@@ -418,7 +400,7 @@ export default function AdminDashboard() {
             )}
 
             {/* Row 1: 4 Compact KPI Cards */}
-            <div className="grid shrink-0 grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3">
+            <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
               <div className="rounded-2xl border border-stone-200/90 bg-white p-3 shadow-xs sm:p-3.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
                   Total Sales
@@ -479,9 +461,9 @@ export default function AdminDashboard() {
             </div>
 
             {/* Row 2: 12-Column Bento Main Area */}
-            <div className="grid grid-cols-1 gap-3 sm:gap-3.5 lg:grid-cols-12 bento:min-h-0 bento:flex-1">
+            <div className="grid grid-cols-1 gap-3 sm:gap-3.5 xl:grid-cols-12 bento:min-h-0 bento:flex-1">
               {/* Left 7 columns: Trend Graph + Payment/Top Items */}
-              <div className="flex flex-col gap-3 sm:gap-3.5 lg:col-span-7 bento:min-h-0">
+              <div className="flex flex-col gap-3 sm:gap-3.5 xl:col-span-7 bento:min-h-0">
                 <div className="bento:min-h-0 bento:flex-1">
                   <SalesTrendChart
                     series={series}
@@ -576,7 +558,7 @@ export default function AdminDashboard() {
               </div>
 
               {/* Right 5 columns: Scrollable Sales History */}
-              <div className="lg:col-span-5 bento:min-h-0">
+              <div className="xl:col-span-5 bento:min-h-0">
                 <SalesHistoryList
                   orders={historyOrders}
                   range={range}
@@ -594,6 +576,16 @@ export default function AdminDashboard() {
         )}
         </div>
       )}
+      </div>
+
+      <AdminBottomNav
+        section={section}
+        onSelectSection={switchSection}
+        menuSoldOutCount={menuSummary.soldOutCount}
+        inventoryAlertCount={inventoryAlertCount}
+        inventoryOutCount={inventoryOutCount}
+        onOpenCashierPin={() => setPinModalOpen(true)}
+      />
 
       <SaleDetailModal
         order={selectedOrder}

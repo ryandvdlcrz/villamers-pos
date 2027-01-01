@@ -143,7 +143,7 @@ export default function MenuManagerPanel({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 lg:min-h-0 lg:overflow-hidden lg:pb-3.5">
+    <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 bento:min-h-0 bento:overflow-hidden bento:pb-3.5">
       {error && (
         <div
           role="alert"
@@ -154,7 +154,7 @@ export default function MenuManagerPanel({
       )}
 
       {/* Row 1: 4 Compact KPI Cards */}
-      <div className="grid shrink-0 grid-cols-2 gap-2.5 lg:grid-cols-4 sm:gap-3">
+      <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         <div className="rounded-2xl border border-stone-200/90 bg-white p-3 shadow-xs sm:p-3.5">
           <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
             Menu Items
@@ -465,7 +465,7 @@ export default function MenuManagerPanel({
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto p-3 sm:p-4">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {filteredProducts.map((product) => {
                 const available = product.is_available !== false
                 const isToggling = bulkBusy || togglingIds.has(product.id)

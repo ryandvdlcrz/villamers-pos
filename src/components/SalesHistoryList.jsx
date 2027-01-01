@@ -202,7 +202,7 @@ export default function SalesHistoryList({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
           <div>
             <label htmlFor="filter-payment" className="sr-only">
               Filter by payment method
@@ -235,7 +235,7 @@ export default function SalesHistoryList({
             </select>
           </div>
 
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <label htmlFor="filter-status" className="sr-only">
               Filter by status
             </label>
