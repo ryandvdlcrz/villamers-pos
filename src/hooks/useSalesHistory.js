@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fetchOrders, setOrderStatus } from '../lib/api'
+import { deleteOrder as deleteOrderApi, fetchOrders, setOrderStatus } from '../lib/api'
 
 const SALES_POLL_MS = 8000
 
@@ -82,6 +82,19 @@ export function useSalesHistory() {
     [load]
   )
 
+  const deleteOrder = useCallback(
+    async (orderId) => {
+      const { error: deleteError } = await deleteOrderApi(orderId)
+      if (deleteError) {
+        return { error: deleteError }
+      }
+      setOrders((prev) => prev.filter((o) => o.id !== orderId))
+      await load({ silent: true })
+      return { error: null }
+    },
+    [load]
+  )
+
   return {
     orders,
     loading,
@@ -90,6 +103,7 @@ export function useSalesHistory() {
     lastUpdated,
     reload: () => load({ silent: true }),
     cancelOrder,
+    deleteOrder,
   }
 }
 

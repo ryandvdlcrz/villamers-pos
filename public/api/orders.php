@@ -409,6 +409,71 @@ if ($method === 'POST') {
         }
     }
 
+    if ($action === 'delete_order') {
+        api_require_user(['owner']);
+        $orderId = api_trim_or_null($body['order_id'] ?? null);
+
+        if ($orderId === null) {
+            api_error('Order ID is required.', 400);
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $sel = $pdo->prepare(
+                'SELECT id, business_date, ticket_number
+                 FROM orders
+                 WHERE id = ?
+                 FOR UPDATE'
+            );
+            $sel->execute([$orderId]);
+            $order = $sel->fetch();
+
+            if (!$order) {
+                $pdo->rollBack();
+                api_error('Order not found.', 404, 'NOT_FOUND');
+            }
+
+            $businessDate = (string) $order['business_date'];
+
+            $del = $pdo->prepare('DELETE FROM orders WHERE id = ?');
+            $del->execute([$orderId]);
+
+            // Re-sync daily ticket counter so deleting the day's test orders resets cleanly.
+            $lockCounter = $pdo->prepare(
+                'SELECT last_number FROM daily_ticket_counters WHERE business_date = ? FOR UPDATE'
+            );
+            $lockCounter->execute([$businessDate]);
+
+            $maxStmt = $pdo->prepare(
+                'SELECT COALESCE(MAX(ticket_number), 0) FROM orders WHERE business_date = ?'
+            );
+            $maxStmt->execute([$businessDate]);
+            $maxTicket = (int) $maxStmt->fetchColumn();
+
+            if ($maxTicket === 0) {
+                $delCounter = $pdo->prepare('DELETE FROM daily_ticket_counters WHERE business_date = ?');
+                $delCounter->execute([$businessDate]);
+            } else {
+                $updCounter = $pdo->prepare(
+                    'UPDATE daily_ticket_counters SET last_number = ? WHERE business_date = ?'
+                );
+                $updCounter->execute([$maxTicket, $businessDate]);
+            }
+
+            $pdo->commit();
+
+            api_json([
+                'deleted' => true,
+                'order_id' => $orderId,
+            ]);
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            api_handle_pdo_error($e, 'Could not delete order.');
+        }
+    }
+
     api_error('Unknown orders action.', 400, 'INVALID_ACTION');
 }
 

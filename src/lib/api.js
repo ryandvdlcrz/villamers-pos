@@ -230,6 +230,18 @@ export async function setOrderStatus(orderId, status) {
   }
 }
 
+export async function deleteOrder(orderId) {
+  const result = await apiRequest('/api/orders.php', {
+    method: 'POST',
+    body: { action: 'delete_order', order_id: orderId },
+  })
+  if (result.error) return result
+  return {
+    ...result,
+    data: result.data ?? { deleted: true, order_id: orderId },
+  }
+}
+
 // ---------------------------------------------------------------------
 // Inventory
 // ---------------------------------------------------------------------

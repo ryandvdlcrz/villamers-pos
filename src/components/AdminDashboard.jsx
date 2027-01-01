@@ -61,7 +61,7 @@ export default function AdminDashboard() {
     })
   }
 
-  const { orders, loading, refreshing, error, lastUpdated, reload, cancelOrder } =
+  const { orders, loading, refreshing, error, lastUpdated, reload, cancelOrder, deleteOrder } =
     useSalesHistory()
   const dayHistory = useDaySalesHistory(historyDate)
   const inventory = useInventory()
@@ -129,6 +129,14 @@ export default function AdminDashboard() {
 
   async function handleCancelOrder(orderId) {
     const result = await cancelOrder(orderId)
+    if (!result?.error && historyDate) {
+      await dayHistory.reload()
+    }
+    return result
+  }
+
+  async function handleDeleteOrder(orderId) {
+    const result = await deleteOrder(orderId)
     if (!result?.error && historyDate) {
       await dayHistory.reload()
     }
@@ -535,6 +543,7 @@ export default function AdminDashboard() {
         order={selectedOrder}
         onClose={() => setSelectedOrderId(null)}
         onCancelOrder={handleCancelOrder}
+        onDeleteOrder={handleDeleteOrder}
       />
 
       <InventoryItemModal

@@ -7,40 +7,54 @@ import {
   ORDER_STATUS_LABEL,
 } from '../lib/sales'
 
-export default function SaleDetailModal({ order, onClose, onCancelOrder }) {
-  const [confirmingCancel, setConfirmingCancel] = useState(false)
-  const [cancelling, setCancelling] = useState(false)
-  const [cancelError, setCancelError] = useState('')
+export default function SaleDetailModal({ order, onClose, onCancelOrder, onDeleteOrder }) {
+  const [confirmAction, setConfirmAction] = useState(null)
+  const [busyAction, setBusyAction] = useState(null)
+  const [actionError, setActionError] = useState('')
 
   useEffect(() => {
-    setConfirmingCancel(false)
-    setCancelling(false)
-    setCancelError('')
+    setConfirmAction(null)
+    setBusyAction(null)
+    setActionError('')
   }, [order?.id])
 
   useEffect(() => {
     if (!order) return
     function handleKeyDown(e) {
-      if (e.key === 'Escape' && !cancelling) onClose()
+      if (e.key === 'Escape' && !busyAction) onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [order, cancelling, onClose])
+  }, [order, busyAction, onClose])
 
   if (!order) return null
 
   const canCancel = CANCELLABLE_STATUSES.has(order.status) && typeof onCancelOrder === 'function'
+  const canDelete = typeof onDeleteOrder === 'function'
   const statusLabel = ORDER_STATUS_LABEL[order.status] ?? order.status
   const statusBadge = ORDER_STATUS_BADGE[order.status] ?? 'border-stone-200 bg-stone-100 text-stone-700'
 
   async function handleConfirmCancel() {
-    if (!canCancel || cancelling) return
-    setCancelling(true)
-    setCancelError('')
+    if (!canCancel || busyAction) return
+    setBusyAction('cancel')
+    setActionError('')
     const result = await onCancelOrder(order.id)
-    setCancelling(false)
+    setBusyAction(null)
     if (result?.error) {
-      setCancelError(result.error)
+      setActionError(result.error)
+      return
+    }
+    onClose()
+  }
+
+  async function handleConfirmDelete() {
+    if (!canDelete || busyAction) return
+    setBusyAction('delete')
+    setActionError('')
+    const result = await onDeleteOrder(order.id)
+    setBusyAction(null)
+    if (result?.error) {
+      setActionError(result.error)
       return
     }
     onClose()
@@ -49,7 +63,7 @@ export default function SaleDetailModal({ order, onClose, onCancelOrder }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/65 p-0 sm:items-center sm:p-4"
-      onClick={() => { if (!cancelling) onClose() }}
+      onClick={() => { if (!busyAction) onClose() }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="sale-detail-title"
@@ -149,15 +163,15 @@ export default function SaleDetailModal({ order, onClose, onCancelOrder }) {
             </div>
           )}
 
-          {cancelError && (
+          {actionError && (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-              {cancelError}
+              {actionError}
             </div>
           )}
         </div>
 
         <div className="border-t border-stone-200 bg-canvas/80 px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
-          {confirmingCancel ? (
+          {confirmAction === 'cancel' ? (
             <div className="space-y-2.5">
               <p className="text-center text-sm font-semibold text-stone-800">
                 Cancel Ticket #{order.ticket_number} and exclude it from sales totals?
@@ -165,40 +179,86 @@ export default function SaleDetailModal({ order, onClose, onCancelOrder }) {
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  disabled={cancelling}
-                  onClick={() => setConfirmingCancel(false)}
+                  disabled={Boolean(busyAction)}
+                  onClick={() => setConfirmAction(null)}
                   className="min-h-11 cursor-pointer rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
                 >
                   Keep Order
                 </button>
                 <button
                   type="button"
-                  disabled={cancelling}
+                  disabled={Boolean(busyAction)}
                   onClick={handleConfirmCancel}
+                  className="min-h-11 cursor-pointer rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+                >
+                  {busyAction === 'cancel' ? 'Cancelling…' : 'Confirm Cancel'}
+                </button>
+              </div>
+            </div>
+          ) : confirmAction === 'delete' ? (
+            <div className="space-y-2.5">
+              <p className="text-center text-sm font-semibold text-stone-800">
+                Permanently delete Ticket #{order.ticket_number}? This removes the order from sales history and cannot be undone.
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={Boolean(busyAction)}
+                  onClick={() => setConfirmAction(null)}
+                  className="min-h-11 cursor-pointer rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
+                >
+                  Keep Order
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(busyAction)}
+                  onClick={handleConfirmDelete}
                   className="min-h-11 cursor-pointer rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-50"
                 >
-                  {cancelling ? 'Cancelling…' : 'Confirm Cancel'}
+                  {busyAction === 'delete' ? 'Deleting…' : 'Delete Permanently'}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-3">
-              {canCancel ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmingCancel(true)}
-                  className="min-h-11 cursor-pointer rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 hover:bg-red-100 active:bg-red-200"
-                >
-                  Cancel Order
-                </button>
-              ) : (
-                <span />
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                {canCancel && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction('cancel')}
+                    className="min-h-11 cursor-pointer rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100 active:bg-amber-200"
+                  >
+                    Cancel Order
+                  </button>
+                )}
+
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction('delete')}
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 hover:bg-red-100 active:bg-red-200"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      className="h-4 w-4 shrink-0"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022.841 10.518A2.75 2.75 0 0 0 7.596 19h4.807a2.75 2.75 0 0 0 2.742-2.53l.841-10.52.149.023a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 0-1.5.06l.3 7.5a.75.75 0 1 0 1.5-.06l-.3-7.5Zm4.34.06a.75.75 0 1 0-1.5-.06l-.3 7.5a.75.75 0 1 0 1.5.06l.3-7.5Z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                    <span>Delete</span>
+                  </button>
+                )}
+              </div>
 
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-11 min-w-28 cursor-pointer rounded-xl bg-ink px-5 py-2.5 text-sm font-bold text-white hover:bg-stone-800 active:bg-stone-900"
+                className="min-h-11 min-w-24 cursor-pointer rounded-xl bg-ink px-5 py-2.5 text-sm font-bold text-white hover:bg-stone-800 active:bg-stone-900"
               >
                 Close
               </button>
